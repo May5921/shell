@@ -31,4 +31,4 @@ jobs:
         if: success()
         with:
           name: shell-mobile
-          path: shell-lite/shell-mobile.png
+          path: shell-lite/shell-*.png
