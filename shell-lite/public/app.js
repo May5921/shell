@@ -53,7 +53,8 @@ $('new-session').onclick=()=>{
 function openSession(id){
   stream?.close();if($('sheet').open)$('sheet').close();current=id;localStorage.setItem('shell-session',id);state=null;dialogId=null;$('messages').replaceChildren();$('connection').textContent='连接中';$('project').textContent='正在加载';$('empty').hidden=false;show('chat');renderControls();
   const s=new EventSource('/api/sessions/'+id+'/events');stream=s;
-  s.onmessage=e=>{if(stream!==s)return;try{state=JSON.parse(e.data);$('connection').textContent='已连接';renderChat();if(state.dialog&&state.dialog.id!==dialogId)extensionDialog(state.dialog);if(!state.dialog&&dialogId){dialogId=null;if($('sheet').open&&$('sheet').dataset.kind==='extension')$('sheet').close()}}catch(err){toast(err.message)}};
+  const receive=(e,patch=false)=>{if(stream!==s)return;try{const incoming=JSON.parse(e.data);state=patch?{...state,...incoming}:incoming;$('connection').textContent='已连接';renderChat();if(state.dialog&&state.dialog.id!==dialogId)extensionDialog(state.dialog);if(!state.dialog&&dialogId){dialogId=null;if($('sheet').open&&$('sheet').dataset.kind==='extension')$('sheet').close()}}catch(err){toast(err.message)}};
+  s.onmessage=e=>receive(e);s.addEventListener('patch',e=>receive(e,true));
   s.onerror=()=>{if(stream!==s)return;$('connection').textContent='重连中';renderControls();if(s.readyState===EventSource.CLOSED){setTimeout(()=>{if(stream===s)openSession(id)},2500)}};
 }
 function renderControls(){
@@ -71,7 +72,7 @@ function renderChat(){
     if(m.error)fragment.append(el('div','message error',m.error));
   }
   for(const t of state.tools){const d=el('details','tool');const label=t.name+' · '+({running:'执行中',done:'完成',error:'失败'}[t.status]||t.status);d.append(el('summary','',label),el('pre','',t.description+'\n'+t.output));fragment.append(d)}
-  if(state.partial)fragment.append(el('div','message assistant',state.partial));
+  if(state.partial){const n=el('div','message assistant');n.append(markdown(state.partial));fragment.append(n)}
   if(state.error)fragment.append(el('div','message error',state.error));
   // Preserve expanded tool groups and scroll position when snapshots arrive.
   const opened=[...list.querySelectorAll('details')].map(x=>x.open);
