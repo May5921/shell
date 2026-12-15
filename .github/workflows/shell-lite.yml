@@ -1,7 +1,9 @@
 name: Shell Lite
 on:
   push:
-    branches: [shell-m3]
+    branches: [shell-m3, main]
+    paths: ['shell-lite/**', '.github/workflows/shell-lite.yml']
+  pull_request:
     paths: ['shell-lite/**', '.github/workflows/shell-lite.yml']
   workflow_dispatch:
 permissions:
