@@ -59,6 +59,27 @@ describe("Files panel component boundary", () => {
     expect(icon.url).toBeUndefined();
   });
 
+  it("toggles the expanded preview without replacing the viewer or selected file", async () => {
+    const panel = await mountPanel(createContext({
+      files: createFiles({ readFile: (path) => Promise.resolve(fileResponse(path)) }),
+      navigation: createNavigation({ file: "a.ts", mode: "raw" }),
+    }));
+    await vi.waitFor(() => { expect(panel.shadowRoot?.querySelector(".preview-size-toggle")).not.toBeNull(); });
+    const button = requiredElement(panel.shadowRoot?.querySelector<HTMLButtonElement>(".preview-size-toggle"), "preview toggle");
+    const viewer = requiredElement(panel.shadowRoot?.querySelector("pi-web-files-viewer"), "viewer");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    button.click();
+    await panel.updateComplete;
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(panel.shadowRoot?.querySelector(".split.expanded-preview")).not.toBeNull();
+    expect(panel.shadowRoot?.querySelector("pi-web-files-viewer")).toBe(viewer);
+    button.click();
+    await panel.updateComplete;
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(panel.shadowRoot?.querySelector(".split.expanded-preview")).toBeNull();
+    expect(panel.shadowRoot?.querySelector("pi-web-files-viewer")).toBe(viewer);
+  });
+
   it("passes file previewing and the workspace's files helpers to its viewer", async () => {
     const context = createContext();
     const panel = await mountPanel(context);

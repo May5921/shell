@@ -1,0 +1,165 @@
+/* May Design: preserve the components' own interactions and semantic states. */
+:host(chat-view) .chat-message[data-speaker="assistant"] {
+  background: var(--pi-bg);
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  inline-size: min(100%, 840px);
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 8px 16px 14px;
+}
+:host(chat-view) .chat-message[data-speaker="user"] {
+  background: var(--pi-chat-user-bg);
+  border-color: transparent;
+  border-radius: 16px;
+  box-shadow: none;
+  box-sizing: border-box;
+  inline-size: fit-content;
+  max-inline-size: min(86%, 720px);
+  margin: 10px 14px 12px auto;
+  padding: 4px 10px;
+}
+:host(chat-view) .chat-message-body { overflow-wrap: anywhere; }
+:host(chat-view) .chat-message-content::before { content: none; }
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row {
+  border-radius: 0;
+  box-shadow: none;
+  border-block-end: 1px solid var(--pi-border-muted);
+  background: transparent;
+  min-block-size: 48px;
+}
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row[data-current="true"] {
+  background: var(--pi-selection-bg);
+  box-shadow: inset 2px 0 var(--pi-accent);
+}
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row-label { font-weight: 550; }
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row-meta { color: var(--pi-muted); }
+:is(:host(project-list), :host(workspace-list), :host(session-list)) section > h2.ui-toolbar {
+  background: var(--pi-bg);
+  border-bottom-color: var(--pi-border-muted);
+  box-shadow: none;
+}
+:host(prompt-editor) [data-ui-context="composer"] .ui-composer-settings {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+:host(prompt-editor) :is([data-composer-action="send"], [data-composer-action="queue"], [data-composer-action="steer"]):not(:disabled)[data-default="true"] {
+  background: var(--pi-text);
+  color: var(--pi-bg);
+  border-color: var(--pi-text);
+  border-radius: 999px;
+}
+:host(pi-web-content-renderer) [data-ui-context="content-views"] > .ui-choice[data-selected="true"] {
+  position: relative;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:host(pi-web-content-renderer) [data-ui-context="content-views"] > .ui-choice[data-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 8px;
+  inset-block-end: 2px;
+  border-block-end: 2px solid currentColor;
+  pointer-events: none;
+}
+/* The composer remains the original CodeMirror instance and native controls. */
+:host(prompt-editor) footer[data-ui-context="composer"] {
+  box-sizing: border-box;
+  margin: 6px 12px 10px;
+  border: 1px solid var(--pi-border);
+  border-radius: 18px;
+  background: var(--pi-bg);
+}
+:host(prompt-editor) footer[data-mode="shell"] {
+  border-color: var(--pi-success-border);
+  background: var(--pi-success-bg);
+}
+:host(prompt-editor) .markdown-editor,
+:host(prompt-editor) .markdown-editor .cm-editor {
+  border-radius: 17px;
+}
+:host(prompt-editor) .markdown-editor .cm-content {
+  padding-block: 10px;
+}
+:host(prompt-editor) .markdown-editor .cm-content[data-empty]::before { top: 10px; }
+:host(prompt-editor) .editor-attach {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  inset-inline-end: 4px;
+}
+:host(prompt-editor) .editor-attach .prompt-action-icon { width: 18px; height: 18px; }
+:host(prompt-editor) .ui-composer-toolbar {
+  min-height: 48px;
+  padding-inline: 4px;
+  border-block-start-color: var(--pi-border-muted);
+}
+:host(prompt-editor) .ui-composer-toolbar > .ui-toolbar-group,
+:host(prompt-editor) .ui-composer-toolbar .ui-toolbar-group > .ui-button + .ui-button {
+  border-inline-start: 0;
+}
+:host(prompt-editor) .ui-composer-settings::after { content: none; }
+:host(prompt-editor) .ui-composer-actions { align-items: center; gap: 2px; }
+:host(prompt-editor) .ui-composer-actions > [data-composer-action] {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+:host(prompt-editor) .ui-composer-settings [data-composer-action="model"] { min-width: 0; }
+:host(prompt-editor) .ui-composer-settings [data-composer-action="thinking"] { min-width: 44px; }
+:host(prompt-editor) :is(.ui-composer-actions, .ui-composer-settings) button:focus-visible {
+  outline: 2px solid var(--pi-accent);
+  outline-offset: -3px;
+}
+:host(chat-view) .msg.event-group > summary {
+  min-block-size: 40px;
+  font-weight: 500;
+  background: var(--pi-bg);
+  border-block-end: 1px solid var(--pi-border-muted);
+}
+:host(chat-view) .msg.event-group > summary:hover { background: var(--pi-surface-hover); }
+:host(chat-view) .group-msg + .group-msg { border-block-start-color: var(--pi-border-muted); }
+:host(project-list) .ui-nav-row-action,
+:host(workspace-list) .ui-nav-row-action,
+:host(session-list) .ui-nav-row-action { min-block-size: 44px; min-inline-size: 44px; }
+:host(project-list) .ui-nav-row:focus-visible,
+:host(workspace-list) .ui-nav-row:focus-visible,
+:host(session-list) .ui-nav-row:focus-visible { outline: 2px solid var(--pi-accent); outline-offset: -2px; }
+@media (max-width: 760px) {
+  :host(prompt-editor) footer[data-ui-context="composer"] { margin-inline: 8px; }
+  :host(chat-view) .chat-message[data-speaker="assistant"] { padding-inline: 14px; }
+  :host(chat-view) .chat-message[data-speaker="user"] { margin-inline-end: 10px; max-inline-size: 86%; }
+}
+
+@media (forced-colors: active) {
+  :host(chat-view) .chat-message[data-speaker="user"] { border: 1px solid CanvasText; }
+  :is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row[data-current="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* Keep continuous workspace content flat; preserve semantic diff and connection colors. */
+:host(machine-list) .machine-row { margin-block: 0; border-block-end: 1px solid var(--pi-border-muted); }
+:host(machine-list) .action-main { border: 0; border-radius: 0; background: transparent; }
+:host(machine-list) .machine-row.selected .action-main { background: var(--pi-selection-bg); box-shadow: inset 2px 0 var(--pi-accent); }
+:host(machine-list) .action-menu-toggle { min-width: 44px; min-height: 44px; border-radius: 0; }
+:host(pi-web-files-panel) .ui-file-row[aria-current="page"] { box-shadow: inset 2px 0 var(--pi-accent); }
+:host(pi-web-files-viewer) .viewer-mode button[aria-pressed="true"] { background: transparent; box-shadow: inset 0 -2px var(--pi-accent); }
+:host(pi-web-files-viewer) .viewer-actions > :not(small) + *, :host(pi-web-files-viewer) .viewer-mode button + button { border-inline-start: 0; }
+:host(workspace-panel) .git-file-list .ui-file-row[aria-current="page"] { box-shadow: inset 2px 0 var(--pi-accent); }
+:host(conversation-sync-notice) .ui-notice { border-radius: 0; box-shadow: none; }
+@media (max-width: 760px) {
+  :host(pi-web-files-panel) .ui-file-row.ui-button, :host(workspace-panel) .git-file-list .ui-file-row.ui-button { min-height: 44px; height: 44px; }
+  :host(pi-web-files-viewer) .viewer-mode button, :host(pi-web-files-viewer) .viewer-actions .viewer-action { min-height: 44px; }
+  :host(chat-view) .msg.event-group > summary { min-block-size: 44px; }
+  :host(status-bar) .bar { gap: 8px; padding-inline: 8px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(app-mobile-main-tabs) .mobile-tabs-frame::before, :host(app-mobile-main-tabs) .mobile-tabs-frame::after { transition: none; }
+}

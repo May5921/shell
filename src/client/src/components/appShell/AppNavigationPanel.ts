@@ -434,7 +434,9 @@ export class AppNavigationPanel extends LitElement {
     project-list:not([collapsed]), workspace-list:not([collapsed]) { flex: 0 1 auto; max-height: calc(100% / 3); min-height: 44px; }
     project-list[data-manual-size]:not([collapsed]), workspace-list[data-manual-size]:not([collapsed]) { flex-basis: var(--navigation-section-height); max-height: none; }
     session-list:not([collapsed]) { min-height: 44px; }
-    :host([compact]) project-list:not([collapsed]), :host([compact]) workspace-list:not([collapsed]) { flex: 1 1 0px; max-height: none; }
+    /* Keep short lists compact on phones and allocate the remaining height to sessions.
+       Long lists still scroll independently and every section retains its heading. */
+    :host([compact]) project-list:not([collapsed]), :host([compact]) workspace-list:not([collapsed]) { flex: 0 1 auto; max-height: calc(100% / 3); }
     /* A collapsed heading already owns its separator; do not add a second line. */
     machine-list[collapsed],
     project-list[collapsed],

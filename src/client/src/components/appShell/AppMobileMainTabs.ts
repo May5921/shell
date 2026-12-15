@@ -3,7 +3,7 @@ import { focusCurrentTab, moveTabFocus } from "./tabKeyboard";
 import { horizontalScrollEdges } from "./scrollEdges";
 import { appShellMessages as m } from "../../appShellMessages";
 import { stylesheetIntegrationCapability } from "../../plugins/styles";
-import { LitElement, css, html, type TemplateResult } from "lit";
+import { LitElement, css, html, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { QualifiedContributionId } from "../../plugins/types";
@@ -63,9 +63,33 @@ export class AppMobileMainTabs extends LitElement {
     this.updateScrollState();
   }
 
-  override updated(): void {
+  override updated(changed: PropertyValues<this>): void {
     this.observeMobileTabs();
+    const previousTabs = changed.get("tabs");
+    if (changed.has("selectedTab") || (changed.has("tabs") && !previousTabs?.some((tab) => tab.id === this.selectedTab)) || changed.has("controlsOnly")) {
+      this.revealSelectedTab();
+    }
     this.updateScrollState();
+  }
+
+  private revealSelectedTab(): void {
+    if (this.controlsOnly) return;
+    const strip = this.mobileTabsElement();
+    const selected = strip?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!strip || !selected || strip.clientWidth === 0) return;
+    const viewport = strip.getBoundingClientRect();
+    const tab = selected.getBoundingClientRect();
+    let left = viewport.left;
+    let right = viewport.right;
+    const menu = strip.querySelector<HTMLButtonElement>("[data-navigation-trigger]");
+    if (menu && getComputedStyle(menu).position === "sticky") {
+      const bounds = menu.getBoundingClientRect();
+      if (localization.direction === "rtl") left = Math.max(left, bounds.right);
+      else right = Math.min(right, bounds.left);
+    }
+    // Scroll only the tab strip, not the page or the currently focused dialog.
+    if (tab.left < left) strip.scrollLeft += tab.left - left;
+    else if (tab.right > right) strip.scrollLeft += tab.right - right;
   }
 
   override render() {
@@ -202,6 +226,17 @@ export class AppMobileMainTabs extends LitElement {
       .mobile-tabs .navigation-tab { display: inline-flex; }
       .tab-fallback { display: inline-block; }
       .tab-badge { min-width: 13px; padding: 0 4px; font-size: 10px; line-height: 13px; }
+    }
+    @media (max-width: 760px) {
+      .mobile-tabs-frame { min-height: 48px; }
+      .mobile-tabs > .ui-tab { min-height: 48px; border-radius: 0; border: 0; box-shadow: none; }
+      .mobile-tabs > .ui-tab[aria-pressed="true"] { position: relative; background: transparent; color: var(--pi-text); }
+      .mobile-tabs > .ui-tab[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: 0; border-block-end: 2px solid currentColor; pointer-events: none; }
+      .mobile-tabs { min-width: 0; scrollbar-width: none; }
+      .mobile-tabs > .navigation-menu-button { position: sticky; inset-inline-end: 0; z-index: 3; background: var(--pi-bg); min-width: 48px; }
+      .mobile-tabs > .ui-tab:not(.navigation-menu-button) { max-inline-size: 180px; }
+      .mobile-tabs > .ui-tab :is(.tab-label, .tab-fallback) { min-inline-size: 0; max-inline-size: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .mobile-tabs > .ui-tab:focus-visible { outline: 2px solid var(--pi-accent); outline-offset: -3px; }
     }
   `];
 }

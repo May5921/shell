@@ -65,6 +65,7 @@ export class WorkspaceFilesPanel extends LitElement {
   @state() private createDirs = true;
   @state() private formError: (() => string) | undefined;
   @state() private dragActive = false;
+  @state() private expandedPreview = false;
   private dragDepth = 0;
   private scope: FilesScopeState | undefined;
   private unsubscribeRuntime: (() => void) | undefined;
@@ -80,7 +81,10 @@ export class WorkspaceFilesPanel extends LitElement {
   protected override willUpdate(changedProperties: PropertyValues<this>): void {
     if (!changedProperties.has("context") && !changedProperties.has("runtime")) return;
     const nextKey = this.context === undefined ? undefined : workspaceContextKey(this.context);
-    if (this.boundScopeKey !== undefined && nextKey !== this.boundScopeKey) this.resetPendingUpload();
+    if (nextKey !== this.boundScopeKey) {
+      this.expandedPreview = false;
+      if (this.boundScopeKey !== undefined) this.resetPendingUpload();
+    }
     this.bindRuntime(nextKey);
     const nextNavigationModeKey = workspaceNavigationModeKey(this.context);
     if (nextNavigationModeKey !== this.navigationModeKey) {
@@ -162,6 +166,7 @@ export class WorkspaceFilesPanel extends LitElement {
           ${scope.treeLoading ? html`<span class="muted">${this.text.messages.t("loading")}</span>` : null}
           ${scope.treeStale ? html`<span class="stale">${this.text.messages.t("stale")}</span>` : null}
           <div class="toolbar-actions ui-toolbar-group">
+            ${scope.selectedFilePath === undefined ? null : html`<button type="button" class="ui-button preview-size-toggle" aria-pressed=${String(this.expandedPreview)} @click=${this.toggleExpandedPreview}>${this.text.messages.t("expandPreview")}</button>`}
             <button class="ui-button" @click=${this.openFilePicker}>${this.text.messages.t("upload")}</button>
             <button class="ui-button" @click=${() => { void runtime.refreshFiles(context); }}>${this.text.messages.t("refresh")}</button>
           </div>
@@ -169,7 +174,7 @@ export class WorkspaceFilesPanel extends LitElement {
         </section>
         ${scope.error === undefined ? null : html`<p class="files-error" role="alert">${scope.error}</p>`}
         ${this.renderUploadProgress(context, runtime, scope)}
-        <section class="split">
+        <section class=${this.expandedPreview && scope.selectedFilePath !== undefined ? "split expanded-preview" : "split"}>
           <div class="list tree ui-file-list" @scroll=${this.handleTreeScroll}>
             ${scope.fileTree.length === 0 ? html`<p class="muted">${this.text.messages.t("noFiles")}</p>` : scope.fileTree.map((entry) => this.renderTreeEntry(context, runtime, scope, entry, 0))}
           </div>
@@ -231,9 +236,15 @@ export class WorkspaceFilesPanel extends LitElement {
     this.scope = runtime.prepare(context);
   }
 
+  private readonly toggleExpandedPreview = (): void => {
+    if (!this.expandedPreview) this.rememberExplorerScroll();
+    this.scrollRestorePending = true;
+    this.expandedPreview = !this.expandedPreview;
+  };
+
   private rememberExplorerScroll(): void {
     const list = this.renderRoot.querySelector<HTMLElement>(".list.tree");
-    if (!this.isConnected || !this.isPanelVisible() || this.scrollRestorePending || list === null || this.boundContext === undefined) return;
+    if (!this.isConnected || !this.isPanelVisible() || this.scrollRestorePending || list === null || list.getClientRects().length === 0 || this.boundContext === undefined) return;
     this.boundRuntime?.rememberScroll(this.boundContext, list.scrollTop);
   }
 
@@ -248,7 +259,7 @@ export class WorkspaceFilesPanel extends LitElement {
     const context = this.boundContext;
     const runtime = this.boundRuntime;
     const list = this.renderRoot.querySelector<HTMLElement>(".list.tree");
-    if (!this.isConnected || scope === undefined || scope.treeLoading || context === undefined || runtime === undefined || list === null || !this.isPanelVisible()) return;
+    if (!this.isConnected || scope === undefined || scope.treeLoading || context === undefined || runtime === undefined || list === null || list.getClientRects().length === 0 || !this.isPanelVisible()) return;
     const reveal = scope.revealRequest;
     if (reveal !== undefined) {
       // Compare paths directly: filenames need not be valid CSS selector fragments.
@@ -552,7 +563,18 @@ export class WorkspaceFilesPanel extends LitElement {
     .capability-error { box-sizing: border-box; width: min(100%, 420px); margin: auto; display: grid; gap: 8px; color: var(--pi-danger); padding: 24px; text-align: center; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
     .split { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: minmax(160px, 34%) minmax(0, 1fr); }
+    .preview-size-toggle { display: none; }
     .list { border-bottom: 1px solid var(--pi-border); }
+    @media (max-width: 760px) {
+      .toolbar { flex-wrap: wrap; }
+      .toolbar-actions { flex-wrap: wrap; }
+      .toolbar-actions .ui-button { min-height: 44px; }
+      .preview-size-toggle.ui-button { display: inline-flex; }
+      .split { grid-template-rows: minmax(100px, 30%) minmax(0, 1fr); }
+      .split.expanded-preview { grid-template-rows: minmax(0, 1fr); }
+      .split.expanded-preview > .tree { display: none; }
+      .split.expanded-preview > .viewer { grid-row: 1; }
+    }
     .viewer { min-height: 0; overflow: auto; display: flex; flex-direction: column; }
     pi-web-files-viewer { flex: 1 1 auto; min-height: 0; }
     p { margin: 10px; }

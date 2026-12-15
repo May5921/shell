@@ -205,6 +205,15 @@ export class AppContextBar extends LitElement {
     .context-chip.empty { color: var(--pi-muted); }
     .context-kind { display: none; }
     .context-value { min-width: 0; overflow: visible; text-overflow: clip; white-space: nowrap; }
+    @media (max-width: 760px) {
+      .context-bar { min-height: 52px; }
+      .context-items { padding-inline: 12px 4px; gap: 2px; }
+      .context-item + .context-item, .context-actions, .context-actions > * + * { border-inline-start: 0; }
+      .context-chip { min-height: 52px; padding-inline: 8px; font-size: 13px; }
+      .machine-chip { font-weight: 600; }
+      .context-value { max-inline-size: 138px; overflow: hidden; text-overflow: ellipsis; }
+      .context-action-button { min-height: 52px; }
+    }
     button { cursor: pointer; }
   `;
 }

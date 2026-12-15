@@ -385,3 +385,28 @@ test("native touch: a handle swipe scrolls; a held handle reorders and then rele
     await client.detach();
   }
 });
+
+
+test("mobile navigation reveals the selected destination without covering it with the menu", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/navigation-tabs.html?mobile-menu");
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
+  const tabs = page.locator("app-mobile-main-tabs");
+  const menu = tabs.getByRole("button", { name: "Navigation", exact: true });
+  await menu.click();
+  await row(page, "fixture:terminal").locator(".destination-button").click();
+  const terminal = tabs.getByRole("button", { name: "Terminal", exact: true });
+  await expect(terminal).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => {
+    const tabBounds = await box(terminal);
+    const menuBounds = await box(menu);
+    const stripBounds = await box(tabs.locator(".mobile-tabs"));
+    return tabBounds.x >= stripBounds.x - 1 && tabBounds.x + tabBounds.width <= menuBounds.x + 1;
+  }).toBe(true);
+  await menu.click();
+  await row(page, "fixture:workspaces").locator(".destination-button").click();
+  const workspaces = tabs.getByRole("button", { name: /^Workspaces with a long destination/ });
+  await expect(workspaces).toHaveAttribute("aria-pressed", "true");
+  expect((await box(workspaces)).width).toBeLessThanOrEqual(180);
+  await workspaces.click({ trial: true });
+});

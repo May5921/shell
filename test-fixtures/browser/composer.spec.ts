@@ -128,3 +128,35 @@ test("Playground's default cue follows eligibility and can be removed without ch
   await page.evaluate(() => window.overlayFixture.applyTheme("themes:pi-web-dark"));
   expect((await steer.evaluate(decoration)).content).toBe("none");
 });
+
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`May ${scheme} composer preserves native actions on a narrow viewport`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.evaluate((id) => window.overlayFixture.applyTheme(id), `themes:may-${scheme}`);
+    const editor = page.locator("prompt-editor");
+    const footer = editor.locator('[data-ui-context="composer"]');
+    const model = footer.locator('[data-composer-action="model"]');
+    const thinking = footer.locator('[data-composer-action="thinking"]');
+    const send = footer.locator('[data-composer-action="send"]');
+    const stop = footer.locator('[data-composer-action="stop"]');
+    await expect(footer).toHaveCSS("border-top-left-radius", "18px");
+    await expect(send).toBeVisible();
+    const box = await send.boundingBox();
+    const stopBox = await stop.boundingBox();
+    const footerBox = await footer.boundingBox();
+    if (!box || !stopBox || !footerBox) throw new Error("Missing May composer geometry");
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(stopBox.x + stopBox.width).toBeLessThanOrEqual(footerBox.x + footerBox.width + 1);
+    await model.click();
+    await expect(page.locator("body")).toHaveAttribute("data-last-picker", "model");
+    await thinking.click();
+    await expect(page.locator("body")).toHaveAttribute("data-last-picker", "thinking");
+    await setState(page, { canSteer: true });
+    await expect(footer.locator('[data-composer-action="queue"]')).toBeVisible();
+    await expect(footer.locator('[data-composer-action="steer"]')).toBeVisible();
+    await stop.click();
+    await expect(page.locator("body")).toHaveAttribute("data-last-stop", "stopped");
+  });
+}
