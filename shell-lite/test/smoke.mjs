@@ -8,7 +8,7 @@ import net from 'node:net';
 import {once} from 'node:events';
 import {setTimeout as sleep} from 'node:timers/promises';
 
-test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {timeout:25000}, async t=>{
+test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {timeout:90000}, async t=>{
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'shell-test-'));
   const root=path.join(tmp,'project'),store=path.join(tmp,'state'),pi=path.join(tmp,'fake-pi');
   await fs.mkdir(root);await fs.writeFile(path.join(root,'hello.txt'),'hello');
@@ -48,4 +48,32 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
   const second=await connect();const snapshot=await second.next();
   assert.equal(snapshot.busy,false);assert.equal(snapshot.messages.at(-1).text,'hello world');
   assert.equal(snapshot.messages.filter(m=>m.text==='Test prompt').length,1);
+  if(process.env.SHELL_BROWSER_TEST==='1'){
+    const {chromium}=await import('playwright');
+    const browser=await chromium.launch({headless:true});
+    try{
+      const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2,hasTouch:true,httpCredentials:{username:'shell',password}});
+      const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(origin);await page.getByText('已连接',{exact:true}).waitFor();
+      await page.getByText('Test prompt',{exact:true}).waitFor();
+      const initial=await page.locator('.message.user').first().evaluate(el=>getComputedStyle(el).backgroundColor);
+      await page.getByRole('button',{name:'设置'}).click();
+      await page.getByRole('button',{name:'红',exact:true}).click();
+      await page.waitForFunction(prev=>getComputedStyle(document.querySelector('.message.user')).backgroundColor!==prev,initial);
+      await page.getByRole('button',{name:'完成',exact:true}).click();
+      await page.locator('#prompt').fill('Mobile test');
+      await page.getByRole('button',{name:'发送'}).click();
+      await page.getByText('Mobile test',{exact:true}).waitFor();
+      await page.waitForFunction(()=>document.querySelector('#working').textContent==='就绪');
+      await page.locator('nav button[data-page=files]').click();
+      await page.getByRole('button',{name:'hello.txt'}).click();
+      await page.locator('#file-text').getByText('hello',{exact:true}).waitFor();
+      await page.locator('nav button[data-page=sessions]').click();
+      await page.getByRole('button',{name:/Test/}).click();
+      await page.getByText('Mobile test',{exact:true}).waitFor();
+      await page.screenshot({path:'shell-mobile.png'});
+      assert.deepEqual(errors,[]);
+      await ctx.close();
+    }finally{await browser.close()}
+  }
 });
