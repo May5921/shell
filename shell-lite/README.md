@@ -14,7 +14,7 @@ Node.js HTTP/SSE + 私有 Unix Socket + 官方 Material Color Utilities。
 
 安装脚本先执行语法检查和模拟 Pi 集成测试，再安装两个独立的用户服务。
 编辑 ~/.config/shell-lite/env（权限 600），将 SHELL_ROOT 设置为自己的项目根目录，
-SHELL_ORIGIN 设置为最终的 HTTPS 域名（例如 https://pi.unvio.top）。
+SHELL_ORIGIN 设置为最终的 HTTPS 域名（例如 https://pi.example.com）。
 安装生成的随机密码保存在该文件。浏览器用户名 shell。
 
     systemctl --user enable --now shell-sessiond.service shell-web.service
