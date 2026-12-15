@@ -20,3 +20,13 @@ jobs:
       - run: npm install --ignore-scripts
       - run: npm run check
       - run: npm test
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+        env:
+          SHELL_BROWSER_TEST: '1'
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: shell-mobile
+          path: shell-lite/shell-mobile.png
