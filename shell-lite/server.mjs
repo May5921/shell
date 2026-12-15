@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {Hct,SchemeNeutral,SchemeTonalSpot,MaterialDynamicColors,argbFromHex,hexFromArgb} from '@material/material-color-utilities';
+import {Hct,SchemeMonochrome,SchemeTonalSpot,MaterialDynamicColors,argbFromHex,hexFromArgb} from '@material/material-color-utilities';
 
 const root=await fs.realpath(process.env.SHELL_ROOT || process.cwd());
 const store=path.resolve(process.env.SHELL_DATA || path.join(os.homedir(),'.local/state/shell-lite'));
@@ -22,7 +22,7 @@ const textOf=c=>typeof c==='string'?c:Array.isArray(c)?c.filter(x=>x.type==='tex
 const cleanMessage=m=>({role:m.role,text:textOf(m.content).slice(0,100000),error:m.errorMessage,tool:m.toolName});
 const modelOf=m=>m?{id:m.id,provider:m.provider,name:m.name}:null;
 const json=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
-const inside=(base,p)=>p===base||p.startsWith(base+path.sep);
+const inside=(base,p)=>p===base||p.startsWith(base.endsWith(path.sep)?base:base+path.sep);
 async function safePath(base,input='.') {
   const p=await fs.realpath(path.resolve(base,input));
   if(!inside(base,p))throw Error('Path outside project');
@@ -121,7 +121,7 @@ for(const entry of await fs.readdir(store,{withFileTypes:true})){
 }
 function theme(seed,dark){
   const hct=Hct.fromInt(argbFromHex(seed));
-  const scheme=seed==='#333333'?new SchemeNeutral(hct,dark,0):new SchemeTonalSpot(hct,dark,0);
+  const scheme=seed==='#333333'?new SchemeMonochrome(hct,dark,0):new SchemeTonalSpot(hct,dark,0);
   const names=['primary','onPrimary','primaryContainer','onPrimaryContainer','secondaryContainer','onSecondaryContainer','surface','onSurface','onSurfaceVariant','surfaceContainer','surfaceContainerHigh','outline','outlineVariant','error','onError'];
   return Object.fromEntries(names.map(k=>[k,hexFromArgb(MaterialDynamicColors[k].getArgb(scheme))]));
 }
