@@ -142,3 +142,32 @@ for (const scheme of ["dark", "light"] as const) {
     expect(await raw.evaluate((element) => getComputedStyle(element, "::after").content)).toBe("none");
   });
 }
+
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`May ${scheme} keeps message roles distinct and native actions accessible`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.goto("/overlays.html");
+    await expect(page.locator("body")).toHaveAttribute("data-ready", "true");
+    const chat = page.locator("chat-view");
+    await chat.evaluate(async (element: ChatView) => {
+      element.messages = [
+        { role: "user", parts: [{ type: "text", text: "Check the build." }] },
+        { role: "assistant", parts: [{ type: "text", text: "The **build** is ready to review." }] },
+      ];
+      await element.updateComplete;
+    });
+    await page.evaluate((id) => window.overlayFixture.applyTheme(id), `themes:may-${scheme}`);
+    const user = chat.locator('.chat-message[data-speaker="user"]');
+    const assistant = chat.locator('.chat-message[data-speaker="assistant"]');
+    await expect(user).toHaveCSS("border-top-left-radius", "16px");
+    await expect(assistant).toHaveCSS("border-top-left-radius", "0px");
+    const userBox = await user.boundingBox(), assistantBox = await assistant.boundingBox();
+    if (!userBox || !assistantBox) throw new Error("Missing message geometry");
+    expect(userBox.x).toBeGreaterThan(assistantBox.x);
+    expect(userBox.width).toBeLessThan(assistantBox.width);
+    await expect(assistant.locator("formatted-text strong")).toHaveText("build");
+    await user.getByRole("button", { name: "Message actions", exact: true }).click();
+    await expect(user.locator(".chat-message-meta")).toBeVisible();
+  });
+}
