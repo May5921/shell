@@ -12,8 +12,7 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'shell-test-'));
   const root=path.join(tmp,'project'),store=path.join(tmp,'state'),pi=path.join(tmp,'fake-pi');
   await fs.mkdir(root);await fs.writeFile(path.join(root,'hello.txt'),'hello');
-  await fs.writeFile(pi,'#!/usr/bin/env node\n'+
-    "const readline=require('node:readline');let messages=[];const emit=x=>console.log(JSON.stringify(x));readline.createInterface({input:process.stdin}).on('line',line=>{const c=JSON.parse(line);let data={};if(c.type==='get_state')data={isStreaming:false,model:{id:'fake',provider:'test'}};if(c.type==='get_messages')data={messages};if(c.type==='prompt'){data={disposition:'started'};emit({type:'agent_start'});const m={role:'user',content:c.message};messages.push(m);emit({type:'message_end',message:m});setTimeout(()=>emit({type:'message_update',assistantMessageEvent:{type:'text_delta',delta:'hello'}}),200);setTimeout(()=>{const m={role:'assistant',content:[{type:'text',text:'hello world'}]};messages.push(m);emit({type:'message_end',message:m});emit({type:'agent_settled'})},600)}emit({type:'response',id:c.id,success:true,data})});\n",{mode:0o700});
+  await fs.writeFile(pi,await fs.readFile(new URL('./fixtures/fake-pi.cjs',import.meta.url)),{mode:0o700});
   const socket=net.createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');const port=socket.address().port;await new Promise(r=>socket.close(r));
   const origin='http://127.0.0.1:'+port,password='test-password-123456789';
   const native=path.join(tmp,'native');await fs.mkdir(path.join(native,'project'),{recursive:true});const nativeFile=path.join(native,'project','fixture.jsonl');await fs.writeFile(nativeFile,JSON.stringify({type:'session',version:3,id:'fixture',timestamp:'2026-12-15T00:00:00Z',cwd:root})+'\n');
@@ -68,6 +67,12 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
       await page.locator('#prompt').fill('Mobile test');
       await page.getByRole('button',{name:'发送'}).click();
       await page.getByText('Mobile test',{exact:true}).waitFor();
+      await page.getByText('确认运行测试',{exact:true}).waitFor();
+      const tool=page.locator('details.tool').filter({hasText:'修改文件'});await tool.waitFor();await tool.locator('summary').click();
+      await tool.getByText('Pi 实际 Diff',{exact:true}).waitFor();await tool.locator('.diff-add').getByText('+world',{exact:true}).waitFor();
+      await page.screenshot({path:'shell-interaction.png'});
+      await page.locator('.inline-dialog').getByRole('button',{name:'确认',exact:true}).click();
+      await page.getByText('确认完成',{exact:true}).waitFor();
       await page.waitForFunction(()=>document.querySelector('#working').textContent==='就绪');
       await page.locator('nav button[data-page=files]').click();
       await page.getByRole('button',{name:'hello.txt'}).click();
@@ -76,6 +81,7 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
       await page.getByRole('button',{name:/Test/}).click();
       await page.getByText('Mobile test',{exact:true}).waitFor();
       await page.screenshot({path:'shell-mobile.png'});
+      await page.getByRole('button',{name:'设置'}).click();await page.locator('#sheet select').selectOption('dark');await page.waitForFunction(()=>document.documentElement.style.colorScheme==='dark');await page.getByRole('button',{name:'完成',exact:true}).click();await page.screenshot({path:'shell-dark.png'});
       assert.deepEqual(errors,[]);
       await ctx.close();
     }finally{await browser.close()}
