@@ -1,0 +1,69 @@
+/* May Design: preserve the components' own interactions and semantic states. */
+:host(chat-view) .chat-message[data-speaker="assistant"] {
+  background: var(--pi-bg);
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  max-inline-size: 100%;
+  margin-inline: 0;
+}
+:host(chat-view) .chat-message[data-speaker="user"] {
+  background: var(--pi-chat-user-bg);
+  border-color: transparent;
+  border-radius: 16px;
+  box-shadow: none;
+  max-inline-size: 90%;
+  margin-inline-start: auto;
+}
+:host(chat-view) .chat-message-body { overflow-wrap: anywhere; }
+:host(chat-view) .chat-message-content::before { content: none; }
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row {
+  border-radius: 0;
+  box-shadow: none;
+  border-block-end: 1px solid var(--pi-border-muted);
+  background: transparent;
+  min-block-size: 48px;
+}
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row[data-current="true"] {
+  background: var(--pi-selection-bg);
+  box-shadow: inset 2px 0 var(--pi-accent);
+}
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row-label { font-weight: 550; }
+:is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row-meta { color: var(--pi-muted); }
+:is(:host(project-list), :host(workspace-list), :host(session-list)) section > h2.ui-toolbar {
+  background: var(--pi-bg);
+  border-bottom-color: var(--pi-border-muted);
+  box-shadow: none;
+}
+:host(prompt-editor) [data-ui-context="composer"] .ui-composer-settings {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+:host(prompt-editor) :is([data-composer-action="send"], [data-composer-action="queue"]):not(:disabled)[data-default="true"] {
+  background: var(--pi-text);
+  color: var(--pi-bg);
+  border-color: var(--pi-text);
+  border-radius: 999px;
+}
+:host(pi-web-content-renderer) [data-ui-context="content-views"] > .ui-choice[data-selected="true"] {
+  position: relative;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:host(pi-web-content-renderer) [data-ui-context="content-views"] > .ui-choice[data-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 8px;
+  inset-block-end: 2px;
+  border-block-end: 2px solid currentColor;
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  :host(prompt-editor) [data-composer-action] { min-block-size: 44px; }
+}
+@media (forced-colors: active) {
+  :host(chat-view) .chat-message[data-speaker="user"] { border: 1px solid CanvasText; }
+  :is(:host(project-list), :host(workspace-list), :host(session-list)) .ui-nav-row[data-current="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
