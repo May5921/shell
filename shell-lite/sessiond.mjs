@@ -21,7 +21,25 @@ const webDir=path.join(path.dirname(fileURLToPath(import.meta.url)),'public');
 const sessions=new Map();
 const nativeDir=path.resolve(process.env.SHELL_PI_SESSIONS||path.join(process.env.PI_CODING_AGENT_DIR||path.join(os.homedir(),'.pi','agent'),'sessions'));
 const textOf=c=>typeof c==='string'?c:Array.isArray(c)?c.filter(x=>x.type==='text').map(x=>x.text).join('\n'):'';
-const cleanMessage=m=>({role:m.role,text:textOf(m.content).slice(0,32000),error:m.errorMessage,tool:m.toolName});
+const limit=(s,n)=>typeof s==='string'?s.slice(0,n):'';
+const toolArgs=a=>{if(!a||typeof a!=='object')return {description:'',target:''};let description='';try{description=JSON.stringify(a).slice(0,12000)}catch{}return {description,target:limit(a.path||a.file_path||a.command||a.filename,300)}};
+function resultOf(r){
+  const patch=typeof r?.details?.patch==='string'?r.details.patch:'';
+  const display=typeof r?.details?.diff==='string'?r.details.diff:'';
+  let added=0,removed=0,inside=false;
+  if(patch){for(const l of patch.split('\n')){if(l.startsWith('@@')){inside=true;continue}if(inside&&l.startsWith('+'))added++;if(inside&&l.startsWith('-'))removed++}}
+  else if(display){for(const l of display.split('\n')){if(l.startsWith('+'))added++;if(l.startsWith('-'))removed++}}
+  const diff=patch||display;
+  return {output:limit(textOf(r?.content),16000),diff:limit(diff,48000),diffTruncated:diff.length>48000,added,removed};
+}
+function cleanMessage(m,seq){
+  const role=m?.role;
+  if(!['user','assistant','toolResult'].includes(role))return null;
+  const base={seq,role,text:limit(textOf(m.content),32000),error:limit(m.errorMessage,2000)};
+  if(role==='assistant')base.blocks=(Array.isArray(m.content)?m.content:[]).filter(x=>x.type==='text'||x.type==='toolCall').slice(0,80).map(x=>x.type==='text'?{type:'text',text:limit(x.text,32000)}:{type:'toolCall',id:x.id,name:x.name,...toolArgs(x.arguments)});
+  if(role==='toolResult')Object.assign(base,{toolCallId:m.toolCallId,tool:m.toolName,status:m.isError?'error':'done',...resultOf(m)});
+  return base;
+}
 const modelOf=m=>m?{id:m.id,provider:m.provider,name:m.name}:null;
 const json=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const inside=(base,p)=>p===base||p.startsWith(base.endsWith(path.sep)?base:base+path.sep);
@@ -43,8 +61,8 @@ function auth(req){
   return val.length===expected.length&&timingSafeEqual(val,expected);
 }
 class Session{
-  constructor(meta){this.meta=meta;this.messages=[];this.partial='';this.tools=new Map();this.dialog=null;this.clients=new Set();this.pending=new Map();this.busy=false;this.model=null;this.error='';this.ready=false;}
-  view(){return {id:this.meta.id,cwd:this.meta.cwd,title:this.meta.title,busy:this.busy,ready:this.ready,model:this.model,error:this.error,messages:this.messages.slice(-40),partial:this.partial,tools:[...this.tools.values()].slice(-25),dialog:this.dialog}}
+  constructor(meta){this.meta=meta;this.seq=0;this.messages=[];this.partial='';this.tools=new Map();this.dialog=null;this.clients=new Set();this.pending=new Map();this.busy=false;this.model=null;this.error='';this.ready=false;}
+  view(){return {id:this.meta.id,cwd:this.meta.cwd,title:this.meta.title,busy:this.busy,ready:this.ready,model:this.model,error:this.error,messages:this.messages.slice(-100),partial:this.partial,tools:[...this.tools.values()].slice(-25),dialog:this.dialog}}
   publish(){
     if(this.timer)return;
     this.timer=setTimeout(()=>{this.timer=null;const snapshot=this.view();
@@ -79,7 +97,7 @@ class Session{
     try{
       const state=await this.rpc({type:'get_state'});
       const data=await this.rpc({type:'get_messages'});
-      this.messages=(data.messages||[]).map(cleanMessage);this.model=modelOf(state.model);this.busy=!!state.isStreaming;this.ready=true;this.publish();
+      this.seq=0;this.messages=(data.messages||[]).map(m=>cleanMessage(m,++this.seq)).filter(Boolean).slice(-300);this.model=modelOf(state.model);this.busy=!!state.isStreaming;this.ready=true;this.publish();
     }catch(e){child.kill();throw e}
   }
   async stop(){const child=this.child;if(!child)return;await new Promise(resolve=>{const timer=setTimeout(()=>{child.kill('SIGKILL')},3000);child.once('close',()=>{clearTimeout(timer);resolve()});child.stdin.end();child.kill('SIGTERM')})}
@@ -101,10 +119,10 @@ class Session{
       case 'agent_settled':this.busy=false;this.partial='';this.dialog=null;break;
       case 'message_start':if(e.message?.role==='assistant')this.partial='';break;
       case 'message_update':if(e.assistantMessageEvent?.type==='text_delta')this.partial=(this.partial+e.assistantMessageEvent.delta).slice(-100000);break;
-      case 'message_end':if(e.message){this.messages.push(cleanMessage(e.message));if(e.message.role==='assistant')this.partial=''}break;
+      case 'message_end':if(e.message){const m=cleanMessage(e.message,++this.seq);if(m){this.messages.push(m);if(this.messages.length>300)this.messages.shift()}if(e.message.role==='assistant')this.partial=''}break;
       case 'tool_execution_start':case 'tool_execution_update':case 'tool_execution_end':{
         const old=this.tools.get(e.toolCallId)||{};
-        this.tools.set(e.toolCallId,{name:e.toolName||old.name,description:JSON.stringify(e.args||{}).slice(0,500),status:e.type==='tool_execution_end'?(e.isError?'error':'done'):'running',output:textOf((e.result||e.partialResult)?.content).slice(0,8000)});
+        this.tools.set(e.toolCallId,{...old,id:e.toolCallId,name:e.toolName||old.name,after:old.after??this.seq,...(e.args?toolArgs(e.args):{}),status:e.type==='tool_execution_end'?(e.isError?'error':'done'):'running',...(e.result||e.partialResult?resultOf(e.result||e.partialResult):{})});
         if(this.tools.size>50)this.tools.delete(this.tools.keys().next().value);break;
       }
       case 'extension_ui_request':
@@ -159,9 +177,9 @@ const server=http.createServer(async(req,res)=>{
   if(req.method!=='GET'&&(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/json'))return json(res,403,{error:'Origin or content type rejected'});
   try{
     const u=new URL(req.url,origin);
-    if(req.method==='GET'&&['/','/app.js','/style.css','/markdown.js'].includes(u.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/style.css','/markdown.js','/timeline.js'].includes(u.pathname)){
       const name=u.pathname==='/'?'index.html':u.pathname.slice(1);
-      const mime={'index.html':'text/html','app.js':'text/javascript','markdown.js':'text/javascript','style.css':'text/css'};
+      const mime={'index.html':'text/html','app.js':'text/javascript','markdown.js':'text/javascript','timeline.js':'text/javascript','style.css':'text/css'};
       res.writeHead(200,{'Content-Type':mime[name]+'; charset=utf-8','Cache-Control':'no-cache'});return res.end(await fs.readFile(path.join(webDir,name)));
     }
     if(req.method==='GET'&&u.pathname==='/api/theme'){
