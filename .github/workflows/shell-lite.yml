@@ -1,0 +1,51 @@
+name: Shell Lite
+on:
+  push:
+    branches: [shell-m3, main]
+    paths: ['shell-lite/**', '.github/workflows/shell-lite.yml']
+  pull_request:
+    paths: ['shell-lite/**', '.github/workflows/shell-lite.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: shell-lite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.65.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+        env:
+          SHELL_BROWSER_TEST: '1'
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: shell-mobile
+          path: shell-lite/shell-*.png
+  native-pi:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: shell-lite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/native-pi" @earendil-works/pi-coding-agent@1.10.0
+      - run: |
+          export PI_BIN="$RUNNER_TEMP/native-pi/node_modules/.bin/pi"
+          export PI_CODING_AGENT_DIR="$RUNNER_TEMP/pi-agent"
+          mkdir -p "$PI_CODING_AGENT_DIR"
+          npm run doctor
+      - run: sh -n install.sh

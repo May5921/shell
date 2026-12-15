@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>Shell</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body><div id="app"><header class="top"><h1>Shell</h1><span id="connection" role="status"></span><button class="icon" id="settings" aria-label="设置" title="设置"></button></header>
+<main>
+<section id="sessions" class="page" hidden><div class="section-title"><h2>会话</h2><button class="filled" id="new-session">＋ 新会话</button></div><button class="text-button" id="import-session">导入 Pi 历史</button><div id="session-list"></div></section>
+<section id="chat" class="page"><div class="project"><button id="project" class="text-button">选择会话</button><span id="working" role="status"></span></div><div id="messages" role="log" aria-live="off"></div><div id="empty" class="empty">选择或创建会话，开始开发。</div><form id="composer"><textarea id="prompt" rows="1" placeholder="交代开发任务…" aria-label="开发任务"></textarea><div class="composer-actions"><button type="button" class="text-button" id="model">模型</button><div class="grow"></div><button type="button" id="abort" class="outlined" hidden>停止</button><button class="filled circle" type="submit" id="send" aria-label="发送" disabled></button></div></form></section>
+<section id="files" class="page" hidden><div class="section-title"><h2>文件</h2><button id="up" class="outlined">上一级</button></div><p id="file-path"></p><div id="file-list"></div><pre id="file-text" hidden></pre></section>
+</main>
+<nav aria-label="主导航"><button data-page="sessions"><span class="indicator" data-icon="history"></span><span>会话</span></button><button data-page="chat" aria-current="page"><span class="indicator" data-icon="chat"></span><span>开发</span></button><button data-page="files"><span class="indicator" data-icon="folder"></span><span>文件</span></button></nav></div>
+<dialog id="sheet"><form method="dialog" id="sheet-form"><div class="handle"></div><h2 id="sheet-title"></h2><div id="sheet-content"></div><div id="sheet-actions" class="dialog-actions"><button value="cancel" class="text-button">取消</button><button id="sheet-ok" value="ok" class="filled">确定</button></div></form></dialog>
+<div id="snack" role="status" hidden></div></body></html>

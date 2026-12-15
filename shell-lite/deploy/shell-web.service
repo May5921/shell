@@ -1,0 +1,16 @@
+[Unit]
+Description=Shell Lite web gateway
+Wants=shell-sessiond.service
+After=shell-sessiond.service
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/shell-lite/app
+EnvironmentFile=%h/.config/shell-lite/env
+ExecStart=%h/.local/share/shell-lite/node server.mjs
+Restart=on-failure
+RestartSec=2
+UMask=0077
+TimeoutStopSec=12
+
+[Install]
+WantedBy=default.target

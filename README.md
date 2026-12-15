@@ -1,95 +1,75 @@
-# PI WEB
+<div align="center">
 
-[![CI](https://github.com/jmfederico/pi-web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jmfederico/pi-web/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/@jmfederico/pi-web)](https://www.npmjs.com/package/@jmfederico/pi-web)
-[![Node.js](https://img.shields.io/node/v/@jmfederico/pi-web)](package.json)
-[![Bun*](https://img.shields.io/badge/Bun*-fbf0df?logo=bun&logoColor=black)](https://pi-web.dev/install#bun)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+# Shell Lite
 
-**PI WEB is a remote-first runtime for AI coding agents, with a web interface for managing their work.**
+**Your Pi. Your server. Your phone.**
 
-Built for [Pi Coding Agent](https://github.com/earendil-works/pi/tree/main/packages/coding-agent), it keeps sessions running in real workspaces on your computer or server. Give instructions, inspect files, and review progress from any browser. Agents keep running when you disconnect.
+A lightweight, self-hosted mobile web client for Pi Coding Agent.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pi-web-desktop-pi-web-dark.png" />
-    <img src="docs/assets/pi-web-desktop-pi-web-light.png" alt="PI WEB on desktop, with projects and sessions beside chat and a source-code preview" width="560" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pi-web-mobile-pi-web-dark.png" />
-    <img src="docs/assets/pi-web-mobile-pi-web-light.png" alt="The same example session on a phone, with chat and message controls" width="162" />
-  </picture>
-</p>
+[English quick start](#quick-start) · [中文部署文档](shell-lite/README.md) · [Security](shell-lite/SECURITY.md)
 
-*Example session shown on desktop and phone.*
+[![Shell Lite CI](https://github.com/May5921/shell/actions/workflows/shell-lite.yml/badge.svg?branch=shell-m3)](https://github.com/May5921/shell/actions/workflows/shell-lite.yml)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Status](https://img.shields.io/badge/status-preview-lightgrey)
 
-[See the desktop and phone interfaces](https://pi-web.dev/#interface)
+</div>
+
+Shell Lite lets you work with the Pi installation you already have, from a phone browser. The agent runs on your server, not in the browser. Close the tab or lose your connection, and the task can keep running.
+
+## What it does
+
+- Mobile-first interface: sessions, chat and project files.
+- Material Design 3 inspired components with official HCT color generation, monochrome default, and light/dark/system modes.
+- Native Pi RPC, live text and ordered tool events, model selection, stop and inline extension confirmations.
+- Actual edit diffs and line counts when provided by Pi; no fabricated diffs.
+- Independent session daemon, incremental SSE updates and reconnect snapshots.
+- Import copies of native Pi session histories and preview project files.
+- One additional runtime npm dependency. No frontend framework, database, Docker, VPN or hosted relay required.
 
 ## Quick start
 
-The recommended [locked install](https://pi-web.dev/install#user-services) uses the dependency versions tested for the release and keeps your existing Pi. You need Node.js 22.19.0+, npm, a [supported Pi Coding Agent](https://pi-web.dev/install#requirements) configured for your user, and git.
+Requires Linux, Node.js 22.19+, npm, a configured Pi installation, and systemd user services for persistent deployment. Run as the same unprivileged account that normally runs Pi.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/jmfederico/pi-web/main/install.sh | sh
-```
+~~~sh
+git clone -b shell-m3 https://github.com/May5921/shell.git
+cd shell/shell-lite
+SHELL_ROOT="$HOME/projects" SHELL_ORIGIN="https://pi.example.com" SHELL_INSTALL_START=1 sh install.sh
+~~~
 
-Once the installer succeeds, put its printed `bin` directory first on your `PATH`, then run:
+Use your existing project directory and exact public HTTPS origin. The installer checks the local Pi RPC interface and generates a random password on first install; configuration is stored in ~/.config/shell-lite/env. The HTTP basic-auth username is shell.
 
-```bash
-pi-web install
-pi-web doctor
-```
+~~~sh
+systemctl --user enable --now shell-sessiond.service shell-web.service
+~~~
 
-If the latest npm release predates locked installs, run `npm install -g @jmfederico/pi-web --allow-scripts=node-pty` instead, then use the global `pi-web` for setup. [Best-effort Bun support](https://pi-web.dev/install#bun) is also available.
+Use an HTTPS reverse proxy to the loopback gateway at 127.0.0.1:8765. See the [full installation guide](shell-lite/README.md) for setup, local development and troubleshooting.
 
-Open <http://127.0.0.1:8504>. Add a project, choose a workspace or Git worktree, and start a session.
+**Never expose the plain HTTP port directly to the internet.** Pi can run commands with your server account's permissions. Shell Lite is not a multi-user sandbox.
 
-```bash
-pi-web status
-pi-web logs
-pi-web restart
-pi-web update
-pi-web uninstall
-```
+## Architecture
 
-Locked updates leave services running on the old version until you restart. Restarting interrupts active sessions and terminals.
+~~~text
+Phone browser
+    │ HTTPS
+Reverse proxy
+    │ HTTP (loopback)
+Web gateway
+    │ private Unix socket
+Session daemon
+    │ JSONL RPC
+Your existing Pi
+~~~
 
-For installation variants, Docker, and remote access, see the [installation guide](https://pi-web.dev/install).
+Restarting the web gateway does not interrupt a running Pi task. Restarting the daemon does.
 
-## Core model
+## Preview status
 
-- **Machine:** a local or remote PI WEB runtime.
-- **Project:** a folder on that machine.
-- **Workspace:** a working folder, such as a Git worktree.
-- **Session:** a Pi Coding Agent conversation running in a workspace.
+The automated suite checks authentication, theme generation, file access, session import, reconnect and gateway restart using a simulated Pi. Chromium tests exercise the mobile UI with simulated RPC events; CI also checks a published native Pi binary without model credentials. Native Pi integration on an actual VPS, independent security review and full M3 conformance are not yet verified.
 
-Use files, terminals, plugins, and agent workflows in one UI. Register remote machines to supervise work across a fleet.
+## License and acknowledgements
 
-## Security
+Shell Lite lives in [shell-lite/](shell-lite/) and is licensed under [MIT](shell-lite/LICENSE).
 
-PI WEB assumes trusted users, repositories, paths, and plugins. It is not a sandbox or a multi-tenant platform.
+Inspired by [PI WEB](https://github.com/jmfederico/pi-web) and built on the official [Pi RPC protocol](https://github.com/earendil-works/pi). This repository also retains upstream reference source. Its original [MIT license](LICENSE), copyright notices and [project documentation](UPSTREAM.md) remain intact.
 
-For remote access, use a trusted private network, VPN, SSH tunnel, or authenticated reverse proxy. Do not expose PI WEB directly to the public internet.
-
-## Documentation
-
-- [Website](https://pi-web.dev/)
-- [Install](https://pi-web.dev/install)
-- [Remote-first development](https://pi-web.dev/remote-first)
-- [Machines / fleet](https://pi-web.dev/machines)
-- [Configuration](https://pi-web.dev/config)
-- [Plugins](https://pi-web.dev/plugins)
-- [FAQ](https://pi-web.dev/faq)
-
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
-Open the Vite URL, usually <http://localhost:8505>. See the [architecture overview](docs/architecture.md) for runtime boundaries and [development checks](docs/development-checks.md) for verification guidance.
-
-## License
-
-MIT © 2026 Federico Jaramillo Martinez. See [LICENSE](LICENSE).
+Color generation uses Google's [Material Color Utilities](https://github.com/material-foundation/material-color-utilities). Shell Lite is independent and is not an official Google or Pi product.
