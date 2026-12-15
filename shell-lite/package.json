@@ -1,14 +1,16 @@
 {
   "name": "shell-lite",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check public/app.js",
+    "start": "node start.mjs",
+    "web": "node server.mjs",
+    "daemon": "node sessiond.mjs",
+    "check": "node --check server.mjs && node --check sessiond.mjs && node --check start.mjs && node --check public/app.js && node --check public/markdown.js",
     "test": "node --test test/smoke.mjs"
   },
   "dependencies": {
