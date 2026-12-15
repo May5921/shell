@@ -1,7 +1,7 @@
 {
   "name": "shell-lite",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,8 +10,8 @@
     "start": "node start.mjs",
     "web": "node server.mjs",
     "daemon": "node sessiond.mjs",
-    "check": "node --check server.mjs && node --check sessiond.mjs && node --check start.mjs && node --check public/app.js && node --check public/markdown.js",
-    "test": "node --test test/smoke.mjs"
+    "check": "node --check server.mjs && node --check sessiond.mjs && node --check start.mjs && node --check public/app.js && node --check public/markdown.js && node --check public/timeline.js",
+    "test": "node --test test/*.mjs"
   },
   "dependencies": {
     "@material/material-color-utilities": "0.3.0"
