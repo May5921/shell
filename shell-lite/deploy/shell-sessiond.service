@@ -1,0 +1,15 @@
+[Unit]
+Description=Shell Lite Pi session daemon
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/shell-lite/app
+EnvironmentFile=%h/.config/shell-lite/env
+ExecStart=%h/.local/share/shell-lite/node sessiond.mjs
+Restart=on-failure
+RestartSec=2
+UMask=0077
+TimeoutStopSec=12
+
+[Install]
+WantedBy=default.target
