@@ -29,6 +29,7 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
   t.after(async()=>{for(const c of controllers)c.abort();await stop(child);await stop(daemon);await fs.rm(tmp,{recursive:true,force:true})});
   await waitReady();
   assert.equal((await fetch(origin+'/api/sessions')).status,401);
+  assert.equal((await get('/api/sessions',{headers:{'sec-fetch-site':'cross-site'}})).status,403);
   assert.equal((await post('/api/sessions',{cwd:'.'},'https://other.invalid')).status,403);
   const mono=await (await get('/api/theme?seed=%23333333')).json();
   const red=await (await get('/api/theme?seed=%23B32635')).json();
