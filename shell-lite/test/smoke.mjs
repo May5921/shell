@@ -16,7 +16,8 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
     "const readline=require('node:readline');let messages=[];const emit=x=>console.log(JSON.stringify(x));readline.createInterface({input:process.stdin}).on('line',line=>{const c=JSON.parse(line);let data={};if(c.type==='get_state')data={isStreaming:false,model:{id:'fake',provider:'test'}};if(c.type==='get_messages')data={messages};if(c.type==='prompt'){data={disposition:'started'};emit({type:'agent_start'});const m={role:'user',content:c.message};messages.push(m);emit({type:'message_end',message:m});setTimeout(()=>emit({type:'message_update',assistantMessageEvent:{type:'text_delta',delta:'hello'}}),200);setTimeout(()=>{const m={role:'assistant',content:[{type:'text',text:'hello world'}]};messages.push(m);emit({type:'message_end',message:m});emit({type:'agent_settled'})},600)}emit({type:'response',id:c.id,success:true,data})});\n",{mode:0o700});
   const socket=net.createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');const port=socket.address().port;await new Promise(r=>socket.close(r));
   const origin='http://127.0.0.1:'+port,password='test-password-123456789';
-  const env={...process.env,PORT:String(port),SHELL_ROOT:root,SHELL_DATA:store,SHELL_ORIGIN:origin,SHELL_PASSWORD:password,PI_BIN:pi};
+  const native=path.join(tmp,'native');await fs.mkdir(path.join(native,'project'),{recursive:true});const nativeFile=path.join(native,'project','fixture.jsonl');await fs.writeFile(nativeFile,JSON.stringify({type:'session',version:3,id:'fixture',timestamp:'2026-12-15T00:00:00Z',cwd:root})+'\n');
+  const env={...process.env,SHELL_PI_SESSIONS:native,PORT:String(port),SHELL_ROOT:root,SHELL_DATA:store,SHELL_ORIGIN:origin,SHELL_PASSWORD:password,PI_BIN:pi};
   let errors='';function launch(file){const c=spawn(process.execPath,[file],{env,stdio:['ignore','pipe','pipe']});c.stderr.on('data',d=>errors+=d);return c}
   const daemon=launch('sessiond.mjs');let child=launch('server.mjs');
   async function stop(c){if(c.exitCode!==null||c.signalCode!==null)return;const exited=once(c,'exit');c.kill();await exited}
@@ -37,6 +38,8 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
   assert.equal((await get('/markdown.js')).status,200);
   await fs.writeFile(path.join(root,'.env'),'secret');assert.equal((await get('/api/files?path=.env')).status,400);
   assert.equal((await (await get('/api/files?path=hello.txt')).json()).text,'hello');
+  const imports=await (await get('/api/import')).json();assert.equal(imports.length,1);
+  const imported=await post('/api/import',{id:imports[0].id});assert.equal(imported.status,201);const importedMeta=await imported.json();assert.equal(await fs.readFile(path.join(store,importedMeta.id,'fixture.jsonl'),'utf8'),await fs.readFile(nativeFile,'utf8'));
   const created=await post('/api/sessions',{cwd:'.',title:'Test'});assert.equal(created.status,201);
   const {id}=await created.json(),base='/api/sessions/'+id;
   async function connect(){const controller=new AbortController();controllers.push(controller);const res=await get(base+'/events',{signal:controller.signal});assert.equal(res.status,200);const reader=res.body.getReader();let buf='';const decoder=new TextDecoder();return {controller,async next(){while(true){let i=buf.indexOf('\n\n');if(i>=0){let s=buf.slice(0,i);buf=buf.slice(i+2);if(s.startsWith('data: '))return JSON.parse(s.slice(6));continue}const {value,done}=await reader.read();if(done)throw Error('Stream closed');buf+=decoder.decode(value,{stream:true})}}}}
@@ -67,7 +70,7 @@ test('authenticated gateway, M3 palettes, Pi RPC streaming and reconnect', {time
       await page.waitForFunction(()=>document.querySelector('#working').textContent==='就绪');
       await page.locator('nav button[data-page=files]').click();
       await page.getByRole('button',{name:'hello.txt'}).click();
-      await page.locator('#file-text').getByText('hello',{exact:true}).waitFor();
+      await page.waitForFunction(()=>document.querySelector('#file-text').textContent==='hello'&&!document.querySelector('#file-text').hidden);
       await page.locator('nav button[data-page=sessions]').click();
       await page.getByRole('button',{name:/Test/}).click();
       await page.getByText('Mobile test',{exact:true}).waitFor();
