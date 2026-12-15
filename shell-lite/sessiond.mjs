@@ -136,9 +136,9 @@ const server=http.createServer(async(req,res)=>{
   if(req.method!=='GET'&&(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/json'))return json(res,403,{error:'Origin or content type rejected'});
   try{
     const u=new URL(req.url,origin);
-    if(req.method==='GET'&&['/','/app.js','/style.css'].includes(u.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/style.css','/markdown.js'].includes(u.pathname)){
       const name=u.pathname==='/'?'index.html':u.pathname.slice(1);
-      const mime={'index.html':'text/html','app.js':'text/javascript','style.css':'text/css'};
+      const mime={'index.html':'text/html','app.js':'text/javascript','markdown.js':'text/javascript','style.css':'text/css'};
       res.writeHead(200,{'Content-Type':mime[name]+'; charset=utf-8','Cache-Control':'no-cache'});return res.end(await fs.readFile(path.join(webDir,name)));
     }
     if(req.method==='GET'&&u.pathname==='/api/theme'){
