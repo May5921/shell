@@ -64,7 +64,7 @@ class Session{
     await fs.mkdir(dir,{recursive:true,mode:0o700});
     const resume=(await fs.readdir(dir)).some(x=>x.endsWith('.jsonl'));
     const args=['--mode','rpc','--session-dir',dir,...(resume?['--continue']:[])];
-    const child=spawn(process.env.PI_BIN||'pi',args,{cwd,stdio:['pipe','pipe','pipe']});
+    const childEnv={...process.env};delete childEnv.SHELL_PASSWORD;const child=spawn(process.env.PI_BIN||'pi',args,{cwd,env:childEnv,stdio:['pipe','pipe','pipe']});
     this.child=child;this.error='';this.ready=false;this.partial='';this.tools.clear();this.dialog=null;
     const decoder=new StringDecoder('utf8');let buffer='';
     child.stdout.on('data',chunk=>{
@@ -155,6 +155,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
   if(!auth(req)){res.setHeader('WWW-Authenticate','Basic realm="Shell", charset="UTF-8"');return json(res,401,{error:'Authentication required'})}
+  if(req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin))return json(res,403,{error:'Cross-origin request rejected'});
   if(req.method!=='GET'&&(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/json'))return json(res,403,{error:'Origin or content type rejected'});
   try{
     const u=new URL(req.url,origin);
