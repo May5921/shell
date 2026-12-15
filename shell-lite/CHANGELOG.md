@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — preview
+
+- Ordered conversational tool cards, collapsed real tool results, edit diffs from Pi and inline extension confirmations.
+- Stable DOM rendering during streaming, tighter mobile composer, theme state layers and dark-mode tests.
+- Native Pi RPC doctor and install-time validation; independent systemd services remain the production path.
+- Expanded simulated Pi and Chromium acceptance tests. Native model requests on the target VPS still require deployment and valid credentials.
+
 ## 0.2.0 — 2026-12-15 (preview)
 
 - Mobile-first three-page interface, Material 3 semantic color roles and theme switching.
