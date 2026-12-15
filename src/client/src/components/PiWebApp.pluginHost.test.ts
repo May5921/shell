@@ -86,6 +86,48 @@ afterEach(async () => {
   }
 });
 
+describe("May mobile empty project entry", () => {
+  it("opens the existing project dialog without removing native navigation", () => {
+    const app = createApp();
+    const shell: unknown = Reflect.get(app, "appShell");
+    if (!(shell instanceof AppShellController)) throw new Error("App shell unavailable");
+    shell.isMobileNavigationLayout = true;
+    shell.isDesktopSideBySideLayout = false;
+    setAppState(app, { ...initialAppState(), projects: [], isLoadingProjects: false, mainView: "navigation" });
+    expect(callAppMethod(app, "mayShowEmptyProjects")).toBe(true);
+    const host = document.createElement("div");
+    document.body.append(host);
+    render(app.render(), host);
+    expect(host.querySelector(".mobile-navigation-panel app-navigation-panel")).not.toBeNull();
+    const button = host.querySelector<HTMLButtonElement>(".mobile-navigation-panel .may-add-project");
+    if (button === null) throw new Error("Missing add project button");
+    button.click();
+    expect(appState(app).projectDialogOpen).toBe(true);
+    render(null, host);
+    host.remove();
+  });
+
+  it("does not override desktop, loading, existing project, session lookup or multi-machine states", () => {
+    const app = createApp();
+    const shell: unknown = Reflect.get(app, "appShell");
+    if (!(shell instanceof AppShellController)) throw new Error("App shell unavailable");
+    const empty = { ...initialAppState(), projects: [], isLoadingProjects: false };
+    setAppState(app, empty);
+    shell.isMobileNavigationLayout = false;
+    expect(callAppMethod(app, "mayShowEmptyProjects")).toBe(false);
+    shell.isMobileNavigationLayout = true;
+    setAppState(app, { ...empty, isLoadingProjects: true });
+    expect(callAppMethod(app, "mayShowEmptyProjects")).toBe(false);
+    setAppState(app, { ...empty, projects: [project] });
+    expect(callAppMethod(app, "mayShowEmptyProjects")).toBe(false);
+    setAppState(app, { ...empty, machines: [remoteMachine, { ...remoteMachine, id: "remote-2" }] });
+    expect(callAppMethod(app, "mayShowEmptyProjects")).toBe(false);
+    setAppState(app, empty);
+    Reflect.set(app, "sessionLinkLookup", "pending");
+    expect(callAppMethod(app, "mayShowEmptyProjects")).toBe(false);
+  });
+});
+
 describe("PiWebApp plugin host", () => {
   it("retains live required-plugin recovery and dismissal across language changes", async () => {
     installBrowserWindow("http://localhost/app");

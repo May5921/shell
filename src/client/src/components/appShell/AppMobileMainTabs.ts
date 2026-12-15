@@ -203,5 +203,14 @@ export class AppMobileMainTabs extends LitElement {
       .tab-fallback { display: inline-block; }
       .tab-badge { min-width: 13px; padding: 0 4px; font-size: 10px; line-height: 13px; }
     }
+    @media (max-width: 760px) {
+      .mobile-tabs-frame { min-height: 48px; }
+      .mobile-tabs > .ui-tab { min-height: 48px; border-radius: 0; border: 0; box-shadow: none; }
+      .mobile-tabs > .ui-tab[aria-pressed="true"] { position: relative; background: transparent; color: var(--pi-text); }
+      .mobile-tabs > .ui-tab[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: 10px; inset-block-end: 0; border-block-end: 2px solid currentColor; pointer-events: none; }
+      .mobile-tabs { min-width: 0; scrollbar-width: none; }
+      .mobile-tabs > .navigation-menu-button { position: sticky; inset-inline-end: 0; z-index: 3; background: var(--pi-bg); min-width: 48px; }
+      .mobile-tabs > .ui-tab:focus-visible { outline: 2px solid var(--pi-accent); outline-offset: -3px; }
+    }
   `];
 }

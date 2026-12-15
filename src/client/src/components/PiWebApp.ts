@@ -136,6 +136,7 @@ import type { AppMobileMainTab, AppMobileMainTabs } from "./appShell/AppMobileMa
 import { shouldShowMachinesSection, type AppNavigationPanel, type NavigationFocusTarget } from "./appShell/AppNavigationPanel";
 import "./appShell/AppPanelEdgeControl";
 import { appShellMessages as appShellText } from "../appShellMessages";
+import { projectWorkspaceMessages as mayProjectMessages } from "../projectWorkspaceMessages";
 import { appFeedbackMessages as appFeedback } from "../appFeedbackMessages";
 import { PluginRecoveryError, pluginRecoveryMessages as pluginRecovery } from "../pluginRecoveryMessages";
 import { renderPanelToggleButton } from "./appShell/panelToggleButton";
@@ -2979,6 +2980,31 @@ export class PiWebApp extends LitElement {
     return "";
   }
 
+  private mayShowEmptyProjects(): boolean {
+    return this.appShell.isMobileNavigationLayout
+      && this.state.machines.length <= 1
+      && this.state.projects.length === 0
+      && this.state.selectedProject === undefined
+      && this.state.selectedWorkspace === undefined
+      && this.state.selectedSession === undefined
+      && this.sessionLinkLookup === undefined
+      && !this.state.isLoadingProjects
+      && this.contentError() === ""
+      && this.unknownRouteView() === undefined;
+  }
+
+  private renderMayEmptyProjects() {
+    return html`
+      <section class="may-project-empty" aria-labelledby="may-project-empty-title">
+        <h2 id="may-project-empty-title">${appShellText.t("noProjects")}</h2>
+        <p>${routeFeedback.t("addProject")}</p>
+        <button type="button" class="may-add-project" @click=${() => { this.setState({ projectDialogOpen: true }); }}>
+          <span aria-hidden="true">+</span> ${mayProjectMessages.t("addProject")}
+        </button>
+      </section>
+    `;
+  }
+
   private sessionEmptyMessage(): string {
     if (this.sessionLinkLookup !== undefined) return routeFeedback.t("findingSession", { id: this.sessionLinkLookup });
     const error = this.contentError();
@@ -4875,7 +4901,7 @@ export class PiWebApp extends LitElement {
           ${this.unknownRouteView() === undefined ? null : html`<div class="error warning" role="alert"><span class="error-text">${routeFeedback.t("unknownView", { view: this.unknownRouteView() ?? "" })}</span></div>`}
           ${this.renderNotificationArea(state)}
           ${deprecatedAgentInputsBanner(deprecatedAgentInputsWarnings(state.machines, state.machineRuntimes))}
-          <div class="mobile-navigation-panel">${this.appShell.isMobileNavigationLayout ? this.renderNavigationPanel() : null}</div>
+          <div class="mobile-navigation-panel">${this.appShell.isMobileNavigationLayout ? html`${mainView === "navigation" && this.mayShowEmptyProjects() ? this.renderMayEmptyProjects() : null}${this.renderNavigationPanel()}` : null}</div>
           ${state.selectedSession && !this.sessions.isChatLoadDeferred && (this.isChatVisible() || this.displayedChatIdentity === selectedChatIdentity(state)) ? html`
             ${this.isChatVisible() ? html`<conversation-sync-notice .state=${state.conversationSync} .onRetry=${() => { void this.sessions.resumeSelectedSession({ reconnect: true }); }}></conversation-sync-notice>` : null}
             <conversation-layout .questionActions=${questionActions} .onChatMode=${this.handleChatMode} .status=${state.status} .activity=${state.activity} .sending=${state.sendingPrompts[state.selectedSession.id] === true} .visualEffects=${this.chatBehaviors.visualEffects}>
@@ -4891,7 +4917,7 @@ export class PiWebApp extends LitElement {
             ${state.thinkingDialog !== undefined ? html`<command-picker title=${pickerMessages.t("selectThinking")} .options=${state.thinkingDialog.options} .defaultValue=${state.thinkingDialog.defaultValue} .defaultsLoading=${state.thinkingDialog.defaultsLoading === true} .onSetDefault=${this.handleSetDefaultThinking} .selectedValue=${state.thinkingDialog.selectedValue} .onPick=${(value: string) => { void this.pickThinking(value); }} .onCancel=${() => { this.setState({ thinkingDialog: undefined }); }}></command-picker>` : null}
           ` : state.selectedSession !== undefined && this.isChatVisible() && this.sessions.isChatLoadDeferred
             ? html`<div class="empty" role="status">${appFeedback.t("loadingConversation")}</div>`
-            : html`<div class="empty">${this.sessionEmptyMessage()}</div>`}
+            : this.mayShowEmptyProjects() && mainView === "chat" ? this.renderMayEmptyProjects() : html`<div class="empty">${this.sessionEmptyMessage()}</div>`}
         </main>
         ${this.renderWorkspacePanelEdgeControl()}
         ${guard(this.workspaceSurfaceInputs(), () => this.renderWorkspacePanel())}

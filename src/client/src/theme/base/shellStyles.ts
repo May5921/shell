@@ -86,6 +86,15 @@ export const appStyles = css`
     main.navigation-view .mobile-navigation-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
     main.navigation-view .mobile-navigation-panel app-navigation-panel { flex: 1 1 auto; min-height: 0; }
   }
+  /* May: mobile first-run action; native navigation remains available. */
+  @media (max-width: 760px) {
+    .may-project-empty { box-sizing: border-box; width: 100%; max-width: 480px; margin: 0 auto; padding: 24px 20px 20px; display: grid; gap: 12px; align-content: start; flex: 0 0 auto; }
+    .may-project-empty h2 { font-size: 24px; font-weight: 600; line-height: 1.3; margin: 0; color: var(--pi-text); }
+    .may-project-empty p { font-size: 14px; line-height: 1.6; color: var(--pi-muted); margin: 0 0 8px; }
+    .may-project-empty .may-add-project { justify-self: start; min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--pi-text); border-radius: 24px; color: var(--pi-bg); background: var(--pi-text); font: inherit; font-weight: 600; }
+    .may-add-project span { font-size: 20px; line-height: 1; }
+    .may-add-project:focus-visible { outline: 2px solid var(--pi-accent); outline-offset: 3px; }
+  }
   status-bar { flex: 0 0 auto; }
   conversation-layout { flex: 1 1 auto; min-width: 0; min-height: 0; }
   /* Keep the capped area's content height: transcript intrinsic height must not squeeze short notices away. */
