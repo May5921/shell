@@ -1,0 +1,190 @@
+import http from 'node:http';
+import {spawn} from 'node:child_process';
+import {randomUUID,timingSafeEqual} from 'node:crypto';
+import {StringDecoder} from 'node:string_decoder';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {Hct,SchemeNeutral,SchemeTonalSpot,MaterialDynamicColors,argbFromHex,hexFromArgb} from '@material/material-color-utilities';
+
+const root=await fs.realpath(process.env.SHELL_ROOT || process.cwd());
+const store=path.resolve(process.env.SHELL_DATA || path.join(os.homedir(),'.local/state/shell-lite'));
+const password=process.env.SHELL_PASSWORD;
+const origin=process.env.SHELL_ORIGIN;
+if(!password || password.length<16) throw Error('Set SHELL_PASSWORD (at least 16 characters)');
+if(!origin || !/^https?:\/\/[^/]+$/.test(origin)) throw Error('Set SHELL_ORIGIN to the exact browser origin');
+await fs.mkdir(store,{recursive:true,mode:0o700});
+const port=Number(process.env.PORT||8765);
+const webDir=path.join(path.dirname(fileURLToPath(import.meta.url)),'public');
+const sessions=new Map();
+const textOf=c=>typeof c==='string'?c:Array.isArray(c)?c.filter(x=>x.type==='text').map(x=>x.text).join('\n'):'';
+const cleanMessage=m=>({role:m.role,text:textOf(m.content).slice(0,100000),error:m.errorMessage,tool:m.toolName});
+const modelOf=m=>m?{id:m.id,provider:m.provider,name:m.name}:null;
+const json=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
+const inside=(base,p)=>p===base||p.startsWith(base+path.sep);
+async function safePath(base,input='.') {
+  const p=await fs.realpath(path.resolve(base,input));
+  if(!inside(base,p))throw Error('Path outside project');
+  return p;
+}
+async function body(req){
+  let bytes=0, chunks=[];
+  for await(const c of req){bytes+=c.length;if(bytes>256*1024)throw Error('Request too large');chunks.push(c)}
+  return JSON.parse(Buffer.concat(chunks).toString()||'{}');
+}
+function auth(req){
+  const a=req.headers.authorization||'';
+  if(!a.startsWith('Basic '))return false;
+  const val=Buffer.from(a.slice(6),'base64');
+  const expected=Buffer.from('shell:'+password);
+  return val.length===expected.length&&timingSafeEqual(val,expected);
+}
+class Session{
+  constructor(meta){this.meta=meta;this.messages=[];this.partial='';this.tools=new Map();this.dialog=null;this.clients=new Set();this.pending=new Map();this.busy=false;this.model=null;this.error='';this.ready=false;}
+  view(){return {id:this.meta.id,cwd:this.meta.cwd,title:this.meta.title,busy:this.busy,ready:this.ready,model:this.model,error:this.error,messages:this.messages.slice(-80),partial:this.partial,tools:[...this.tools.values()].slice(-25),dialog:this.dialog}}
+  publish(){
+    if(this.timer)return;
+    this.timer=setTimeout(()=>{this.timer=null;const line='data: '+JSON.stringify(this.view())+'\n\n';
+      for(const res of this.clients)if(!res.write(line)){res.end();this.clients.delete(res)}},80);
+  }
+  async start(){
+    if(this.starting)return this.starting;
+    if(this.child&&this.ready)return;
+    this.starting=this.open().finally(()=>{this.starting=null});
+    return this.starting;
+  }
+  async open(){
+    const cwd=await safePath(root,this.meta.cwd);
+    const dir=path.join(store,this.meta.id);
+    await fs.mkdir(dir,{recursive:true,mode:0o700});
+    const resume=(await fs.readdir(dir)).some(x=>x.endsWith('.jsonl'));
+    const args=['--mode','rpc','--session-dir',dir,...(resume?['--continue']:[])];
+    const child=spawn(process.env.PI_BIN||'pi',args,{cwd,stdio:['pipe','pipe','pipe']});
+    this.child=child;this.error='';this.ready=false;this.partial='';this.tools.clear();this.dialog=null;
+    const decoder=new StringDecoder('utf8');let buffer='';
+    child.stdout.on('data',chunk=>{
+      buffer+=decoder.write(chunk);
+      if(buffer.length>16*1024*1024){this.error='RPC record too large';child.kill();return}
+      let i;while((i=buffer.indexOf('\n'))!==-1){const line=buffer.slice(0,i);buffer=buffer.slice(i+1);if(!line.trim())continue;try{this.record(JSON.parse(line))}catch(e){console.error('RPC record:',e.message)}}
+    });
+    child.stderr.on('data',c=>console.error('pi:',c.toString().slice(0,4000)));
+    child.stdin.on('error',()=>{});
+    const ended=e=>{if(this.child!==child)return;this.child=null;this.ready=false;this.busy=false;this.dialog=null;this.error=e;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(Error(e))}this.pending.clear();this.publish()};
+    child.once('error',e=>ended(e.message));child.once('exit',(code,signal)=>ended('Pi exited: '+(signal||code)));
+    try{
+      const state=await this.rpc({type:'get_state'});
+      const data=await this.rpc({type:'get_messages'});
+      this.messages=(data.messages||[]).map(cleanMessage);this.model=modelOf(state.model);this.busy=!!state.isStreaming;this.ready=true;this.publish();
+    }catch(e){child.kill();throw e}
+  }
+  rpc(cmd){
+    return new Promise((resolve,reject)=>{
+      if(!this.child?.stdin.writable)return reject(Error('Pi unavailable'));
+      const id=randomUUID(), timer=setTimeout(()=>{this.pending.delete(id);reject(Error('Pi command timed out'))},30000);
+      this.pending.set(id,{resolve,reject,timer});
+      this.child.stdin.write(JSON.stringify({...cmd,id})+'\n',e=>{if(e&&this.pending.has(id)){clearTimeout(timer);this.pending.delete(id);reject(e)}});
+    });
+  }
+  record(e){
+    if(e.type==='response'){
+      const p=this.pending.get(e.id);if(!p)return;this.pending.delete(e.id);clearTimeout(p.timer);
+      e.success?p.resolve(e.data||{}):p.reject(Error(e.error||'Pi command failed'));return;
+    }
+    switch(e.type){
+      case 'agent_start':this.busy=true;this.error='';break;
+      case 'agent_settled':this.busy=false;this.partial='';this.dialog=null;break;
+      case 'message_start':if(e.message?.role==='assistant')this.partial='';break;
+      case 'message_update':if(e.assistantMessageEvent?.type==='text_delta')this.partial=(this.partial+e.assistantMessageEvent.delta).slice(-100000);break;
+      case 'message_end':if(e.message){this.messages.push(cleanMessage(e.message));if(e.message.role==='assistant')this.partial=''}break;
+      case 'tool_execution_start':case 'tool_execution_update':case 'tool_execution_end':{
+        const old=this.tools.get(e.toolCallId)||{};
+        this.tools.set(e.toolCallId,{name:e.toolName||old.name,description:JSON.stringify(e.args||{}).slice(0,500),status:e.type==='tool_execution_end'?(e.isError?'error':'done'):'running',output:textOf((e.result||e.partialResult)?.content).slice(0,8000)});
+        if(this.tools.size>50)this.tools.delete(this.tools.keys().next().value);break;
+      }
+      case 'extension_ui_request':
+        if(['select','confirm','input','editor'].includes(e.method)){this.dialog={id:e.id,method:e.method,title:e.title,message:e.message,options:e.options,placeholder:e.placeholder,prefill:e.prefill,timeout:e.timeout,at:Date.now()};if(e.timeout)setTimeout(()=>{if(this.dialog?.id===e.id){this.dialog=null;this.publish()}},e.timeout)}
+        else if(e.method==='notify')this.error=e.message||'';
+        break;
+    }
+    this.publish();
+  }
+  async prompt(message){
+    if(this.busy)throw Error('Pi is already working');
+    this.busy=true;this.error='';this.publish();
+    try{const d=await this.rpc({type:'prompt',message});if(d.disposition==='handled'){this.busy=false;this.publish()}}catch(e){this.busy=false;this.publish();throw e}
+  }
+}
+for(const entry of await fs.readdir(store,{withFileTypes:true})){
+  if(!entry.isDirectory()||!/^[0-9a-f-]{36}$/.test(entry.name))continue;
+  try{const m=JSON.parse(await fs.readFile(path.join(store,entry.name,'meta.json'),'utf8'));if(m.id===entry.name)sessions.set(m.id,new Session(m))}catch{}
+}
+function theme(seed,dark){
+  const hct=Hct.fromInt(argbFromHex(seed));
+  const scheme=seed==='#333333'?new SchemeNeutral(hct,dark,0):new SchemeTonalSpot(hct,dark,0);
+  const names=['primary','onPrimary','primaryContainer','onPrimaryContainer','secondaryContainer','onSecondaryContainer','surface','onSurface','onSurfaceVariant','surfaceContainer','surfaceContainerHigh','outline','outlineVariant','error','onError'];
+  return Object.fromEntries(names.map(k=>[k,hexFromArgb(MaterialDynamicColors[k].getArgb(scheme))]));
+}
+const server=http.createServer(async(req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+  if(!auth(req)){res.setHeader('WWW-Authenticate','Basic realm="Shell", charset="UTF-8"');return json(res,401,{error:'Authentication required'})}
+  if(req.method!=='GET'&&(req.headers.origin!==origin||req.headers['content-type']?.split(';')[0]!=='application/json'))return json(res,403,{error:'Origin or content type rejected'});
+  const u=new URL(req.url,origin);
+  try{
+    if(req.method==='GET'&&['/','/app.js','/style.css'].includes(u.pathname)){
+      const name=u.pathname==='/'?'index.html':u.pathname.slice(1);
+      const mime={'index.html':'text/html','app.js':'text/javascript','style.css':'text/css'};
+      res.writeHead(200,{'Content-Type':mime[name]+'; charset=utf-8','Cache-Control':'no-cache'});return res.end(await fs.readFile(path.join(webDir,name)));
+    }
+    if(req.method==='GET'&&u.pathname==='/api/theme'){
+      const seed=u.searchParams.get('seed')||'#333333';if(!/^#[0-9a-fA-F]{6}$/.test(seed))throw Error('Invalid color');
+      return json(res,200,theme(seed,u.searchParams.get('dark')==='1'));
+    }
+    if(u.pathname==='/api/sessions'){
+      if(req.method==='GET')return json(res,200,[...sessions.values()].map(s=>({ ...s.meta,busy:s.busy,ready:s.ready})).reverse());
+      if(req.method==='POST'){
+        const b=await body(req),cwd=await safePath(root,b.cwd||'.');
+        if(!(await fs.stat(cwd)).isDirectory())throw Error('Choose a directory');
+        const id=randomUUID(),meta={id,cwd:path.relative(root,cwd)||'.',title:String(b.title||path.basename(cwd)).slice(0,100)};
+        await fs.mkdir(path.join(store,id),{mode:0o700});
+        await fs.writeFile(path.join(store,id,'meta.json'),JSON.stringify(meta),{mode:0o600});
+        const s=new Session(meta);sessions.set(id,s);return json(res,201,meta);
+      }
+    }
+    if(req.method==='GET'&&u.pathname==='/api/files'){
+      const dir=await safePath(root,u.searchParams.get('path')||'.');
+      const stat=await fs.stat(dir);
+      if(stat.isFile()){
+        if(stat.size>256*1024)throw Error('File exceeds preview limit');
+        const buf=await fs.readFile(dir);if(buf.includes(0))throw Error('Binary file');return json(res,200,{text:buf.toString('utf8')});
+      }
+      const entries=(await fs.readdir(dir,{withFileTypes:true})).filter(e=>!e.name.startsWith('.')&&e.name!=='node_modules'&&!e.isSymbolicLink()).slice(0,500).map(e=>({name:e.name,directory:e.isDirectory()}));
+      return json(res,200,{path:path.relative(root,dir)||'.',entries:entries.sort((a,b)=>Number(b.directory)-Number(a.directory)||a.name.localeCompare(b.name))});
+    }
+    const m=u.pathname.match(/^\/api\/sessions\/([0-9a-f-]+)\/(events|prompt|abort|models|model|dialog)$/);
+    if(m){
+      const s=sessions.get(m[1]);if(!s)return json(res,404,{error:'Session not found'});
+      if(m[2]==='events'&&req.method==='GET'){
+        await s.start();res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no','Connection':'keep-alive'});res.flushHeaders();res.write('data: '+JSON.stringify(s.view())+'\n\n');s.clients.add(res);
+        const heartbeat=setInterval(()=>{if(!res.write(': ping\n\n'))res.end()},15000);
+        res.on('close',()=>{clearInterval(heartbeat);s.clients.delete(res)});return;
+      }
+      await s.start();
+      if(m[2]==='models'&&req.method==='GET'){const d=await s.rpc({type:'get_available_models'});return json(res,200,(d.models||[]).map(modelOf))}
+      if(req.method==='POST'){
+        const b=await body(req);
+        if(m[2]==='prompt'){if(typeof b.message!=='string'||!b.message.trim()||b.message.length>100000)throw Error('Invalid prompt');await s.prompt(b.message)}
+        else if(m[2]==='abort')await s.rpc({type:'abort'});
+        else if(m[2]==='model'){if(s.busy)throw Error('Pi is busy');s.model=modelOf(await s.rpc({type:'set_model',provider:b.provider,modelId:b.id}));s.publish()}
+        else if(m[2]==='dialog'){if(!s.dialog||s.dialog.id!==b.id)throw Error('Dialog expired');const d=s.dialog;let reply={type:'extension_ui_response',id:d.id};
+          if(b.cancelled===true)reply.cancelled=true;else if(d.method==='confirm')reply.confirmed=b.confirmed===true;else{if(typeof b.value!=='string'||(d.method==='select'&&!d.options.includes(b.value)))throw Error('Invalid response');reply.value=b.value}
+          s.child.stdin.write(JSON.stringify(reply)+'\n');s.dialog=null;s.publish()
+        }else return json(res,405,{error:'Method not allowed'});
+        return json(res,200,{ok:true});
+      }
+    }
+    return json(res,404,{error:'Not found'});
+  }catch(e){if(!res.headersSent)json(res,400,{error:e.message});else res.end()}
+});
+server.listen(port,'127.0.0.1',()=>console.log('Shell listening on 127.0.0.1:'+port));
