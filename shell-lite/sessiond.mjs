@@ -19,6 +19,7 @@ await fs.mkdir(store,{recursive:true,mode:0o700});
 const socketPath=process.env.SHELL_SOCKET||path.join(store,'session.sock');
 const webDir=path.join(path.dirname(fileURLToPath(import.meta.url)),'public');
 const sessions=new Map();
+const nativeDir=path.resolve(process.env.SHELL_PI_SESSIONS||path.join(process.env.PI_CODING_AGENT_DIR||path.join(os.homedir(),'.pi','agent'),'sessions'));
 const textOf=c=>typeof c==='string'?c:Array.isArray(c)?c.filter(x=>x.type==='text').map(x=>x.text).join('\n'):'';
 const cleanMessage=m=>({role:m.role,text:textOf(m.content).slice(0,32000),error:m.errorMessage,tool:m.toolName});
 const modelOf=m=>m?{id:m.id,provider:m.provider,name:m.name}:null;
@@ -123,6 +124,27 @@ for(const entry of await fs.readdir(store,{withFileTypes:true})){
   if(!entry.isDirectory()||!/^[0-9a-f-]{36}$/.test(entry.name))continue;
   try{const m=JSON.parse(await fs.readFile(path.join(store,entry.name,'meta.json'),'utf8'));if(m.id===entry.name)sessions.set(m.id,new Session(m))}catch{}
 }
+async function nativeSessions(){
+  let base;try{base=await fs.realpath(nativeDir)}catch(e){if(e.code==='ENOENT')return [];throw e}
+  const candidates=[];
+  for(const folder of (await fs.readdir(base,{withFileTypes:true})).filter(e=>e.isDirectory()&&!e.isSymbolicLink()).slice(0,500)){
+    for(const file of (await fs.readdir(path.join(base,folder.name),{withFileTypes:true})).filter(e=>e.isFile()&&e.name.endsWith('.jsonl')).slice(0,1000)){
+      const id=folder.name+'/'+file.name,p=path.join(base,id);
+      try{const stat=await fs.stat(p);if(stat.size>32*1024*1024)continue;candidates.push({id,p,mtime:stat.mtimeMs})}catch{}
+    }
+  }
+  const items=[];
+  for(const f of candidates.sort((a,b)=>b.mtime-a.mtime).slice(0,150)){
+    try{
+      const handle=await fs.open(f.p,'r');let header;
+      try{const buffer=Buffer.alloc(65536);const {bytesRead}=await handle.read(buffer,0,buffer.length,0);header=JSON.parse(buffer.subarray(0,bytesRead).toString().split('\n')[0])}finally{await handle.close()}
+      if(header.type!=='session'||typeof header.cwd!=='string')continue;
+      const cwd=await safePath(root,header.cwd);
+      if(!(await fs.stat(cwd)).isDirectory())continue;
+      items.push({id:f.id,cwd:path.relative(root,cwd)||'.',title:path.basename(cwd)+' · '+String(header.timestamp||'').slice(0,10),mtime:f.mtime});
+    }catch{}
+  }return items;
+}
 function theme(seed,dark){
   const hct=Hct.fromInt(argbFromHex(seed));
   const scheme=seed==='#333333'?new SchemeMonochrome(hct,dark,0):new SchemeTonalSpot(hct,dark,0);
@@ -144,6 +166,18 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&u.pathname==='/api/theme'){
       const seed=u.searchParams.get('seed')||'#333333';if(!/^#[0-9a-fA-F]{6}$/.test(seed))throw Error('Invalid color');
       return json(res,200,theme(seed,u.searchParams.get('dark')==='1'));
+    }
+    if(u.pathname==='/api/import'&&req.method==='GET')return json(res,200,await nativeSessions());
+    if(u.pathname==='/api/import'&&req.method==='POST'){
+      const b=await body(req),item=(await nativeSessions()).find(x=>x.id===b.id);if(!item)throw Error('Native session not available');
+      const base=await fs.realpath(nativeDir),source=await safePath(base,item.id),before=await fs.stat(source);
+      if(before.size>32*1024*1024)throw Error('Session exceeds import limit');
+      const contents=await fs.readFile(source),after=await fs.stat(source);
+      if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||contents.at(-1)!==10)throw Error('Session is being written; finish the terminal task and retry');
+      const id=randomUUID(),meta={id,cwd:item.cwd,title:item.title,imported:true},dir=path.join(store,id);
+      await fs.mkdir(dir,{mode:0o700});
+      try{await fs.writeFile(path.join(dir,path.basename(source)),contents,{mode:0o600});await fs.writeFile(path.join(dir,'meta.json'),JSON.stringify(meta),{mode:0o600})}catch(e){await fs.rm(dir,{recursive:true,force:true});throw e}
+      sessions.set(id,new Session(meta));return json(res,201,meta);
     }
     if(u.pathname==='/api/sessions'){
       if(req.method==='GET')return json(res,200,[...sessions.values()].map(s=>({ ...s.meta,busy:s.busy,ready:s.ready})).reverse());
