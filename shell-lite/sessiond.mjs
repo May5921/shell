@@ -46,8 +46,8 @@ class Session{
   view(){return {id:this.meta.id,cwd:this.meta.cwd,title:this.meta.title,busy:this.busy,ready:this.ready,model:this.model,error:this.error,messages:this.messages.slice(-40),partial:this.partial,tools:[...this.tools.values()].slice(-25),dialog:this.dialog}}
   publish(){
     if(this.timer)return;
-    this.timer=setTimeout(()=>{this.timer=null;const line='data: '+JSON.stringify(this.view())+'\n\n';
-      for(const res of this.clients){if(res.destroyed){this.clients.delete(res);continue}if(res.writableLength>256*1024){res.destroy();this.clients.delete(res);continue}res.write(line)}},80);
+    this.timer=setTimeout(()=>{this.timer=null;const snapshot=this.view();
+      for(const res of this.clients){if(res.destroyed){this.clients.delete(res);continue}if(res.writableLength>256*1024){res.destroy();this.clients.delete(res);continue}const next=Object.fromEntries(Object.entries(snapshot).map(([k,v])=>[k,JSON.stringify(v)]));const patch={};for(const [k,v] of Object.entries(next))if(res.shellSnapshot?.[k]!==v)patch[k]=snapshot[k];if(Object.keys(patch).length)res.write('event: patch\ndata: '+JSON.stringify(patch)+'\n\n');res.shellSnapshot=next}},80);
   }
   async start(){
     if(this.starting)return this.starting;
@@ -173,7 +173,7 @@ const server=http.createServer(async(req,res)=>{
     if(m){
       const s=sessions.get(m[1]);if(!s)return json(res,404,{error:'Session not found'});
       if(m[2]==='events'&&req.method==='GET'){
-        await s.start();res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no','Connection':'keep-alive'});res.flushHeaders();res.write('data: '+JSON.stringify(s.view())+'\n\n');s.clients.add(res);
+        await s.start();res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no','Connection':'keep-alive'});res.flushHeaders();const initial=s.view();res.write('data: '+JSON.stringify(initial)+'\n\n');res.shellSnapshot=Object.fromEntries(Object.entries(initial).map(([k,v])=>[k,JSON.stringify(v)]));s.clients.add(res);
         const heartbeat=setInterval(()=>{if(res.writableLength>256*1024)res.destroy();else res.write(': ping\n\n')},15000);
         res.on('close',()=>{clearInterval(heartbeat);s.clients.delete(res)});return;
       }
