@@ -45,6 +45,13 @@ function sheet(title,content,onOk,okLabel='确定'){
   d.oncancel=e=>{e.preventDefault();d.close('cancel');Promise.resolve().then(()=>onOk?.(false)).catch(e=>toast(e.message))};d.showModal();
 }
 function field(label,control){const l=el('label','field');l.append(el('span','',label),control);return l}
+$('import-session').onclick=async()=>{
+  try{const list=await api('/api/import');if(!list.length)return toast('没有可导入的 Pi 会话');
+    const select=el('select');for(const item of list){const o=el('option','',item.title+' · '+item.cwd);o.value=item.id;select.append(o)}
+    const content=el('div');content.append(field('原生 Pi 会话',select),el('p','','导入会创建独立副本，不会修改终端的原始会话。请先结束原会话的运行任务。'));
+    sheet('导入历史',content,async ok=>{if(ok){const s=await api('/api/import',{id:select.value});openSession(s.id)}},'导入');
+  }catch(e){toast(e.message)}
+};
 $('new-session').onclick=()=>{
   const f=el('div'),cwd=el('input'),title=el('input');cwd.value='.';cwd.placeholder='相对服务器项目根目录';title.placeholder='可选';
   f.append(field('项目目录',cwd),field('会话名称',title));
