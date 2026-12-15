@@ -6,15 +6,14 @@ Node.js HTTP/SSE + 私有 Unix Socket + 官方 Material Color Utilities。
 
 ## 快速部署（Linux，已有 Pi）
 
-以平时运行 Pi 的非 root 用户执行。需要 Node.js 22+、npm、systemd 用户服务。
+以平时运行 Pi 的非 root 用户执行。需要 Node.js 22.19+、npm、systemd 用户服务。
 
     git clone -b shell-m3 https://github.com/May5921/shell.git
     cd shell/shell-lite
-    sh install.sh
+    SHELL_ROOT="$HOME/projects" SHELL_ORIGIN="https://pi.example.com" SHELL_INSTALL_START=1 sh install.sh
 
-安装脚本先执行语法检查和模拟 Pi 集成测试，再安装两个独立的用户服务。
-编辑 ~/.config/shell-lite/env（权限 600），将 SHELL_ROOT 设置为自己的项目根目录，
-SHELL_ORIGIN 设置为最终的 HTTPS 域名（例如 https://pi.example.com）。
+安装脚本先执行语法检查、模拟 Pi 集成测试和本机真实 Pi RPC 握手，再安装两个独立的用户服务。首次安装需指定实际存在的项目目录及 HTTPS 域名；SHELL_INSTALL_START=1 会启动服务。不会发送模型请求或改写原有 Pi 配置。
+配置保存在 ~/.config/shell-lite/env（权限 600）。重复安装不覆盖原配置。
 安装生成的随机密码保存在该文件。浏览器用户名 shell。
 
     systemctl --user enable --now shell-sessiond.service shell-web.service
@@ -70,6 +69,8 @@ Pi 具有服务账户的文件和命令执行权限。不要用 root，不要共
 - 独立会话守护进程：网页进程重启不停止 Pi。守护进程本身重启会中断运行中的任务。
 - 原生 Pi 历史导入（独立副本，不同步仍在终端写入的原会话）。
 - 安全 Markdown 子集（段落、标题、列表、引用、链接、代码复制），不解析模型 HTML。
+- 按 Pi 消息块顺序展示工具；折叠真实参数、输出及 edit 工具返回的 Diff，按实际 Diff 统计增删行数。其他没有返回 Diff 的工具不伪造差异。
+- 在对话内响应 Pi 扩展的确认、选择和输入请求；不人为拦截 Pi 的普通工具调用。
 - 只读文件预览，限制项目范围、隐藏目录和文件大小。
 - 默认最多 4 个运行中的 Pi 子进程，安装配置设为 3 个；闲置且无连接的会话可回收。
 
@@ -77,6 +78,10 @@ Pi 具有服务账户的文件和命令执行权限。不要用 root，不要共
 SHELL_MAX_SESSIONS、PORT。
 
 ## 运维
+
+    npm run doctor
+
+在 Pi 用户下运行 doctor 可检查真实 Pi RPC 是否可用，不消耗模型额度；不验证模型凭据。
 
     systemctl --user restart shell-web.service
     journalctl --user -u shell-sessiond.service -f
@@ -90,7 +95,7 @@ SHELL_MAX_SESSIONS、PORT。
 ## 验证与边界
 
 npm test 使用模拟 Pi，不调用模型，不消耗 API 额度；测试认证、主题、文件、
-断线和网页进程重启。CI 额外运行 Chromium 手机尺寸测试。
+断线和网页进程重启。CI 额外运行 Chromium 手机尺寸测试（真实 RPC 形状的模拟数据）与公开发行的 Pi RPC 握手检查。
 尚需实际 VPS 上的原生 Pi 和真实模型联调，确认当前安装版本、扩展及网络配置。
 不支持实时接管现有 TUI 进程、全部终端扩展 UI、完整 Markdown 规范或多用户隔离。
 前端为自行实现的 M3 风格组件，非 Google 官方组件库，也未完成完整视觉/无障碍审计。
