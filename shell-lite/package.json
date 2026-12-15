@@ -4,14 +4,15 @@
   "version": "0.3.0",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "start": "node start.mjs",
     "web": "node server.mjs",
     "daemon": "node sessiond.mjs",
-    "check": "node --check server.mjs && node --check sessiond.mjs && node --check start.mjs && node --check public/app.js && node --check public/markdown.js && node --check public/timeline.js",
-    "test": "node --test test/*.mjs"
+    "check": "node --check server.mjs && node --check sessiond.mjs && node --check start.mjs && node --check public/app.js && node --check public/markdown.js && node --check public/timeline.js && node --check doctor.mjs",
+    "test": "node --test test/*.mjs",
+    "doctor": "node doctor.mjs"
   },
   "dependencies": {
     "@material/material-color-utilities": "0.3.0"
