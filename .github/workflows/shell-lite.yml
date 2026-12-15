@@ -1,0 +1,22 @@
+name: Shell Lite
+on:
+  push:
+    branches: [shell-m3]
+    paths: ['shell-lite/**', '.github/workflows/shell-lite.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shell-lite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: npm run check
+      - run: npm test
