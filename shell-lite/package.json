@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check public/app.js"
+    "check": "node --check server.mjs && node --check public/app.js",
+    "test": "node --test test/smoke.mjs"
   },
   "dependencies": {
     "@material/material-color-utilities": "0.3.0"
