@@ -20,22 +20,23 @@ Shell Lite lets you work with the Pi installation you already have, from a phone
 
 - Mobile-first interface: sessions, chat and project files.
 - Material Design 3 inspired components with official HCT color generation, monochrome default, and light/dark/system modes.
-- Native Pi RPC, live text and tool events, model selection, stop and extension confirmations.
+- Native Pi RPC, live text and ordered tool events, model selection, stop and inline extension confirmations.
+- Actual edit diffs and line counts when provided by Pi; no fabricated diffs.
 - Independent session daemon, incremental SSE updates and reconnect snapshots.
 - Import copies of native Pi session histories and preview project files.
 - One additional runtime npm dependency. No frontend framework, database, Docker, VPN or hosted relay required.
 
 ## Quick start
 
-Requires Linux, Node.js 22+, npm, a configured Pi installation, and systemd user services for persistent deployment. Run as the same unprivileged account that normally runs Pi.
+Requires Linux, Node.js 22.19+, npm, a configured Pi installation, and systemd user services for persistent deployment. Run as the same unprivileged account that normally runs Pi.
 
 ~~~sh
 git clone -b shell-m3 https://github.com/May5921/shell.git
 cd shell/shell-lite
-sh install.sh
+SHELL_ROOT="$HOME/projects" SHELL_ORIGIN="https://pi.example.com" SHELL_INSTALL_START=1 sh install.sh
 ~~~
 
-Edit ~/.config/shell-lite/env: set SHELL_ROOT to your project directory and SHELL_ORIGIN to the exact public HTTPS origin. The installer generates a random password. The HTTP basic-auth username is shell.
+Use your existing project directory and exact public HTTPS origin. The installer checks the local Pi RPC interface and generates a random password on first install; configuration is stored in ~/.config/shell-lite/env. The HTTP basic-auth username is shell.
 
 ~~~sh
 systemctl --user enable --now shell-sessiond.service shell-web.service
@@ -63,7 +64,7 @@ Restarting the web gateway does not interrupt a running Pi task. Restarting the 
 
 ## Preview status
 
-The automated suite checks authentication, theme generation, file access, session import, reconnect and gateway restart using a simulated Pi. Chromium tests exercise the mobile UI. Native Pi integration on an actual VPS, independent security review and full M3 conformance are not yet verified.
+The automated suite checks authentication, theme generation, file access, session import, reconnect and gateway restart using a simulated Pi. Chromium tests exercise the mobile UI with simulated RPC events; CI also checks a published native Pi binary without model credentials. Native Pi integration on an actual VPS, independent security review and full M3 conformance are not yet verified.
 
 ## License and acknowledgements
 
