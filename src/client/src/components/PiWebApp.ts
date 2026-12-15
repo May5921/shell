@@ -3005,6 +3005,33 @@ export class PiWebApp extends LitElement {
     `;
   }
 
+  private renderSessionEmptyState() {
+    const state = this.state;
+    if (!this.appShell.isMobileNavigationLayout || this.contentError() !== "" || this.unknownRouteView() !== undefined
+      || this.sessionLinkLookup !== undefined || state.isLoadingProjects || state.isLoadingWorkspaces
+      || state.startingSessionCount > 0 || this.pendingProjectNavigation !== undefined) {
+      return html`<div class="empty" role="status">${this.sessionEmptyMessage()}</div>`;
+    }
+    if (this.mayShowEmptyProjects()) return this.renderMayEmptyProjects();
+    if (state.selectedWorkspace !== undefined) {
+      return html`<section class="may-project-empty">
+        <h2>${appShellText.t("sessions")}</h2>
+        <p>${this.sessionEmptyMessage()}</p>
+        <button type="button" class="may-add-project" @click=${() => { this.startSessionFromNavigation(); }}>
+          <span aria-hidden="true">+</span> ${sessionNavigationMessages.t("start")}
+        </button>
+        <button type="button" class="may-secondary-action" @click=${() => { this.openNavigationSection("sessions"); }}>${appShellText.t("sessions")}</button>
+      </section>`;
+    }
+    const section = state.selectedProject === undefined ? "projects" : "workspaces";
+    const title = state.selectedProject === undefined ? appShellText.t("selectProject") : appShellText.t("selectWorkspace");
+    return html`<section class="may-project-empty">
+      <h2>${title}</h2>
+      <p>${this.sessionEmptyMessage()}</p>
+      <button type="button" class="may-add-project" @click=${() => { this.openNavigationSection(section); }}>${appShellText.t(section)}</button>
+    </section>`;
+  }
+
   private sessionEmptyMessage(): string {
     if (this.sessionLinkLookup !== undefined) return routeFeedback.t("findingSession", { id: this.sessionLinkLookup });
     const error = this.contentError();
@@ -4917,7 +4944,7 @@ export class PiWebApp extends LitElement {
             ${state.thinkingDialog !== undefined ? html`<command-picker title=${pickerMessages.t("selectThinking")} .options=${state.thinkingDialog.options} .defaultValue=${state.thinkingDialog.defaultValue} .defaultsLoading=${state.thinkingDialog.defaultsLoading === true} .onSetDefault=${this.handleSetDefaultThinking} .selectedValue=${state.thinkingDialog.selectedValue} .onPick=${(value: string) => { void this.pickThinking(value); }} .onCancel=${() => { this.setState({ thinkingDialog: undefined }); }}></command-picker>` : null}
           ` : state.selectedSession !== undefined && this.isChatVisible() && this.sessions.isChatLoadDeferred
             ? html`<div class="empty" role="status">${appFeedback.t("loadingConversation")}</div>`
-            : this.mayShowEmptyProjects() && mainView === "chat" ? this.renderMayEmptyProjects() : html`<div class="empty">${this.sessionEmptyMessage()}</div>`}
+            : mainView === "chat" ? this.renderSessionEmptyState() : html`<div class="empty">${this.sessionEmptyMessage()}</div>`}
         </main>
         ${this.renderWorkspacePanelEdgeControl()}
         ${guard(this.workspaceSurfaceInputs(), () => this.renderWorkspacePanel())}

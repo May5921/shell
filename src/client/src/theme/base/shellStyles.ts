@@ -92,6 +92,8 @@ export const appStyles = css`
     .may-project-empty h2 { font-size: 24px; font-weight: 600; line-height: 1.3; margin: 0; color: var(--pi-text); }
     .may-project-empty p { font-size: 14px; line-height: 1.6; color: var(--pi-muted); margin: 0 0 8px; }
     .may-project-empty .may-add-project { justify-self: start; min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--pi-text); border-radius: 24px; color: var(--pi-bg); background: var(--pi-text); font: inherit; font-weight: 600; }
+    .may-secondary-action { justify-self: start; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--pi-accent); font: inherit; font-weight: 550; }
+    .may-secondary-action:focus-visible { outline: 2px solid var(--pi-accent); outline-offset: 2px; }
     .may-add-project span { font-size: 20px; line-height: 1; }
     .may-add-project:focus-visible { outline: 2px solid var(--pi-accent); outline-offset: 3px; }
   }

@@ -69,6 +69,10 @@ export class ConversationSyncNotice extends LitElement {
   static override styles = [uiNoticeStyles, uiButtonStyles, css`
     :host { display: contents; }
     .ui-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .ui-notice > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+    @media (max-width: 760px) {
+      .ui-notice > button { min-height: 44px; margin-inline-start: auto; }
+    }
   `];
 }
 

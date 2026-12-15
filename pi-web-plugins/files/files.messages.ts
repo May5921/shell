@@ -59,6 +59,7 @@ export default {
   downloadTitle: text<{ name: string }>("Download {name}", "Download link tooltip; filename stays unchanged"),
   view: text<{ path: string }>("View {path}", "View-mode controls accessible name"),
   preview: text("Preview", "Rendered view button"),
+  expandPreview: text("Expand preview", "Toggle between split view and expanded file preview on a narrow screen"),
   raw: text("Raw", "Unrendered source view button"),
   rawTruncated: text("Raw source is truncated. Use Download for the complete file.", "Source truncation notice"),
   previewTruncated: text("Preview is rendered from truncated source. Use Download for the complete file.", "Preview truncation notice"),
