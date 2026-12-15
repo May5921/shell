@@ -1,0 +1,9 @@
+[submodule "vendor/herdr-app"]
+	path = vendor/herdr-app
+	url = https://github.com/herdrdev/herdr-app.git
+[submodule "vendor/herdr-core"]
+	path = vendor/herdr-core
+	url = https://github.com/herdrdev/herdr-core.git
+[submodule "vendor/herdr"]
+	path = vendor/herdr
+	url = https://github.com/herdrdev/herdr.git
