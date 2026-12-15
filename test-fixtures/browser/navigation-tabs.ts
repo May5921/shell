@@ -59,6 +59,7 @@ function openNavigation(): void {
   application.append(next);
 }
 bar.onSelect = select;
+if (new URLSearchParams(location.search).has("mobile-menu")) bar.onShowNavigation = openNavigation;
 opener.addEventListener("click", openNavigation);
 // Open without moving focus away from a tab, like the app navigation shortcut.
 document.addEventListener("keydown", (event) => {
